@@ -104,6 +104,20 @@ const nextConfig: NextConfig = {
     ];
   },
 
+  // One address for Duka: www.dukanigeria.com -> dukanigeria.com. Facebook /
+  // WhatsApp login only runs on the domain registered with Meta, and the
+  // login cookie belongs to one host, so the app must never run on both.
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.dukanigeria.com" }],
+        destination: "https://dukanigeria.com/:path*",
+        permanent: true,
+      },
+    ];
+  },
+
   async headers() {
     const securityHeaders = [
       { key: "X-Frame-Options",           value: "SAMEORIGIN" },
