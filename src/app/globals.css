@@ -226,6 +226,12 @@ html {
 @keyframes ember-pop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .ember-pop { animation: ember-pop .4s cubic-bezier(.22,1,.36,1) both; }
 @media (prefers-reduced-motion: reduce) { .ember-spark, .ember-spin, .ember-float, .ember-pop { animation: none; } .ember-spark { display: none; } }
+/* Unwrap (gifts theme): occasion ticker and gently floating framed photos */
+@keyframes unwrap-marquee { to { transform: translateX(-50%); } }
+.unwrap-marquee { animation: unwrap-marquee 28s linear infinite; }
+@keyframes unwrap-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+.unwrap-float { animation: unwrap-float 7s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .unwrap-marquee, .unwrap-float { animation: none; } }
 
 /* Nexus (Signature storefront theme): glass cards, blueprint grid, category ticker */
 .nexus-card { background: color-mix(in srgb, var(--sf-ink) 4%, transparent); border: 1px solid color-mix(in srgb, var(--sf-ink) 9%, transparent); }

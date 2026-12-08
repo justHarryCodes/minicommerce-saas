@@ -477,7 +477,44 @@ const INTERIOR: DemoSeed = {
   ],
 };
 
+// Gifts and surprises (Unwrap). Unsplash photos with no brand logos in shot.
+const GIFTING: DemoSeed = {
+  name: "Ribbon & Co.",
+  description: "Frames, gift boxes, money bouquets, surprise setups and custom printing. Wrapped with love and delivered across Lagos.",
+  banners: ["1607344645866-009c320b63e0", "1530103862676-de8c9debad1d", "1513885535751-8b9238bd345a"],
+  categories: ["Gift Boxes", "Frames & Prints", "Bouquets", "Surprise Setups", "Custom Printing"],
+  products: [
+    ["Black & Gold Luxury Gift Box", "1607344645866-009c320b63e0", 45000, "Gift Boxes", "A keepsake box with satin ribbon, a handwritten card and your choice of treats.", 52000],
+    ["Framed Portrait, Gold Frame (A3)", "1513519245088-0e12902e5a38", 25000, "Frames & Prints", "Send us a photo: we print it, mount it and frame it in brushed gold."],
+    ["Balloon Surprise Setup", "1530103862676-de8c9debad1d", 85000, "Surprise Setups", "Balloon wall, fairy lights and a banner with their name, set up before they arrive."],
+    ["Money & Rose Bouquet", "1563241527-3004b7be0ffd", 60000, "Bouquets", "Fresh roses wrapped with crisp notes. You choose the amount; the cash is added at cost."],
+    ["Custom Printed T-shirts (10)", "1562157873-818bc0726f68", 55000, "Custom Printing", "Your logo or design on quality cotton tees. Great for teams, events and brands.", 65000],
+    ["Red Ribbon Gift Hamper", "1513885535751-8b9238bd345a", 38000, "Gift Boxes", "Wrapped in red with a gold tag: wine, chocolates, a scented candle and a card."],
+    ["Birthday Surprise Package", "1558636508-e0db3814bd1d", 120000, "Surprise Setups", "Cake, chocolates, balloons and a full room setup. We handle everything."],
+    ["Pink Celebration Box", "1549465220-1a8b9238cd48", 30000, "Gift Boxes", "Soft pink box, gold ribbon and confetti, filled with sweet treats."],
+    ["Instant Photo Prints (20)", "1526170375885-4d8ecf77b99f", 12000, "Frames & Prints", "Twenty polaroid-style prints of your favourite memories, in a gift envelope."],
+    ["Custom Name Mug", "1514228742587-6b1558fcca3d", 8500, "Custom Printing", "A ceramic mug with their name, photo or a message. Dishwasher safe."],
+    ["Fresh Flower Bouquet", "1487070183336-b863922373d4", 28000, "Bouquets", "Seasonal blooms hand-tied and wrapped, with a card in your words."],
+    ["Romantic Dinner Setup", "1527529482837-4698179dc6ce", 150000, "Surprise Setups", "Candles, flowers and a table for two, decorated at home or a venue you choose."],
+    ["Teddy & Chocolate Combo", "1559454403-b8fb88521f11", 22000, "Gift Boxes", "A cuddly teddy with a box of chocolates and a love note."],
+    ["Celebration Cake", "1565958011703-44f9829ba187", 18000, "Surprise Setups", "Add a fresh cream cake with their name to any surprise."],
+    ["Graphic Tee Printing", "1503342217505-b0a15ec3261c", 9000, "Custom Printing", "One-off tees with your own design, ready in 48 hours."],
+    ["Gift Wrapping & Delivery", "1513201099705-a9746e1e201f", 12000, "Gift Boxes", "Send us any item: we wrap it beautifully and deliver it with your card."],
+    ["Chocolate Truffle Box", "1549007994-cb92caebd54b", 15000, "Gift Boxes", "Sixteen hand-rolled truffles in a gold-trimmed box."],
+    ["Sunflower Bouquet", "1455659817273-f96807779a8a", 25000, "Bouquets", "Bright sunflowers to light up their day, wrapped in kraft and ribbon."],
+    ["Event Hall Decoration", "1511578314322-379afb476865", 350000, "Surprise Setups", "Full venue styling for parties, proposals and corporate events. Quote on request."],
+  ],
+  reviews: [
+    ["Tolu A.", "The balloon setup was ready before my wife got home. She cried. Worth every naira.", 2],
+    ["Chidi O.", "Ordered the money bouquet for my mum's 60th. Neat, classy and delivered on time.", 3],
+    ["Bisi K.", "Our team shirts came out perfect. Clean print and they were ready in two days.", 4],
+  ],
+};
+
+const GIFT_THEMES = new Set(["unwrap", "scarlet", "gilded", "confetti", "blush"]);
+
 function seedFor(theme: StorefrontTheme): DemoSeed {
+  if (GIFT_THEMES.has(theme.id)) return GIFTING;
   if (theme.id === "prism") return GADGETS_POP;
   switch (theme.category) {
     case "perfume": return PERFUME;

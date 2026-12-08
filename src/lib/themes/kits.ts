@@ -114,6 +114,11 @@ const KITS: Record<string, Kit> = {
   nova: { tier: "signature", price: 40_000, nav: "classic", pages: ["split", "lookbook", "visual"] },
   dew: { tier: "signature", price: 45_000, nav: "floating", pages: ["split", "lookbook", "visual"] },
   prism: { tier: "signature", price: 40_000, nav: "chips", pages: ["compact", "lookbook", "visual"] },
+  unwrap: { tier: "signature", price: 45_000, nav: "overlay", pages: ["split", "grid", "visual"] },
+  scarlet: { tier: "signature", price: 45_000, nav: "overlay", pages: ["showcase", "grid", "spotlight"] },
+  gilded: { tier: "signature", price: 50_000, nav: "overlay", pages: ["showcase", "lookbook", "visual"] },
+  confetti: { tier: "signature", price: 40_000, nav: "classic", pages: ["split", "grid", "visual"] },
+  blush: { tier: "signature", price: 45_000, nav: "overlay", pages: ["editorial", "lookbook", "visual"] },
 };
 
 export function kitFor(id: string): Kit {
