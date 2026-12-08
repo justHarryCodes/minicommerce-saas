@@ -1,5 +1,6 @@
 "use client";
 
+import { friendlySignupError } from "@/lib/meta/signup-errors";
 import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import {
@@ -121,10 +122,12 @@ export default function WhatsAppChannel() {
       toast.success("WhatsApp connected 🎉 Send your number a 'Hi' to try it.");
     else
       toast.error(
-        sp.get("message") ??
-          (r === "cancelled"
+        sp.get("message")
+          ? friendlySignupError(sp.get("message"))
+          : r === "cancelled"
             ? "WhatsApp signup was cancelled."
-            : "Couldn't connect WhatsApp."),
+            : "Couldn't connect WhatsApp.",
+        { duration: 12000 },
       );
     sp.delete("whatsapp");
     sp.delete("message");
@@ -150,10 +153,7 @@ export default function WhatsAppChannel() {
             businessId: d.data.business_id,
           };
         } else if (d.event === "ERROR") {
-          toast.error(
-            d.data?.error_message ??
-              "Meta couldn't finish connecting your WhatsApp.",
-          );
+          toast.error(friendlySignupError(d.data?.error_message), { duration: 12000 });
         }
       } catch {
         /* not ours */
@@ -390,8 +390,10 @@ export default function WhatsAppChannel() {
           <p className="mt-3 text-xs text-surface-500">
             You&apos;ll log in with Facebook and pick (or create) a WhatsApp
             Business account and number. A number already on the WhatsApp
-            Business app can be connected too. Allow pop-ups for this site if
-            nothing opens.
+            Business app can be connected too. The number mustn&apos;t be
+            connected to another WhatsApp provider (like Wati or Interakt) or
+            another business account: release it there first. Allow pop-ups
+            for this site if nothing opens.
           </p>
         )}
         {s.hostedSignup && s.included && (
