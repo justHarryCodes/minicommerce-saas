@@ -4,6 +4,7 @@
 // rows, tips, tiles), so every template reads as one designed piece.
 // Browser-safe.
 
+import { BRAND_PHOTOS } from "./brand-photos";
 import { emailImage, type ElementColors } from "./email-elements";
 
 export interface EmailTheme {
@@ -17,41 +18,32 @@ export interface EmailTheme {
   onAccent: string;
   tint: string;
   link: string;
-  /** Hero photo (Cloudinary), optional */
+  /** Hero photo (Duka's own, lib/brand-photos.ts), optional */
   image?: string;
 }
 
-const PHOTO = "https://res.cloudinary.com/wnlu84s5/image/upload";
-export const THEME_PHOTOS = {
-  phones: `${PHOTO}/v1795513112/duka-blog/cover-phones.jpg`,
-  chat: `${PHOTO}/v1795513113/duka-blog/whatsapp-texting.jpg`,
-  market: `${PHOTO}/v1795513114/duka-blog/cover-idumota-market.jpg`,
-  fashion: `${PHOTO}/v1795513115/duka-blog/cover-fashion-workshop.jpg`,
-  shoes: `${PHOTO}/v1795513116/duka-blog/shoe-seller-kaduna.jpg`,
-  street: `${PHOTO}/v1795513117/duka-blog/cover-computer-village.jpg`,
-  trader: `${PHOTO}/v1795513118/duka-blog/mile12-trader.jpg`,
-  payment: `${PHOTO}/v1795513111/duka-blog/cover-card-payment.jpg`,
-};
+// Duka's own pictures (lib/brand-photos.ts): no stock or Creative Commons photos
+const THEME_PHOTOS = BRAND_PHOTOS;
 
 const t = (id: string, label: string, emoji: string, kicker: string, accent: string, tint: string, link: string, image?: string, onAccent = "#ffffff"): EmailTheme => ({
   id, label, emoji, kicker, accent, onAccent, tint, link, ...(image ? { image } : {}),
 });
 
 export const EMAIL_THEMES: EmailTheme[] = [
-  t("celebrate", "Celebrate", "🎉", "Welcome", "#f59e0b", "#fffbeb", "#b45309", THEME_PHOTOS.phones, "#000000"),
-  t("shop", "Shop", "🛍️", "Get started", "#0ea5e9", "#f0f9ff", "#0369a1", THEME_PHOTOS.fashion),
-  t("money", "Money", "💸", "Get paid", "#10b981", "#ecfdf5", "#047857", THEME_PHOTOS.payment),
-  t("brand", "Brand", "🎨", "Look the part", "#8b5cf6", "#f5f3ff", "#6d28d9", THEME_PHOTOS.fashion),
-  t("share", "Share", "📣", "Spread the word", "#f97316", "#fff7ed", "#c2410c", THEME_PHOTOS.chat),
-  t("whatsapp", "WhatsApp", "💬", "New feature", "#25d366", "#f0fdf4", "#15803d", THEME_PHOTOS.chat, "#052e16"),
-  t("search", "Search", "🔍", "Get found", "#3b82f6", "#eff6ff", "#1d4ed8", THEME_PHOTOS.street),
-  t("boost", "Boost", "⚡", "Quick wins", "#eab308", "#fefce8", "#a16207", THEME_PHOTOS.market, "#000000"),
-  t("festive", "Festive", "🎄", "Season's sales", "#dc2626", "#fef2f2", "#b91c1c", THEME_PHOTOS.market),
-  t("pro", "Pro", "🚀", "Go Pro", "#18181b", "#f4f4f5", "#b45309", THEME_PHOTOS.trader),
-  t("space", "Space", "📦", "Room to grow", "#6366f1", "#eef2ff", "#4338ca"),
-  t("domain", "Domain", "🌐", "Own your address", "#0891b2", "#ecfeff", "#0e7490"),
-  t("trophy", "Trophy", "🏆", "Top seller", "#ca8a04", "#fefce8", "#a16207", THEME_PHOTOS.trader, "#000000"),
-  t("renew", "Renew", "🔁", "Welcome back", "#e11d48", "#fff1f2", "#be123c"),
+  t("celebrate", "Celebrate", "🎉", "Welcome", "#f59e0b", "#fffbeb", "#b45309", THEME_PHOTOS.celebrate, "#000000"),
+  t("shop", "Shop", "🛍️", "Get started", "#0ea5e9", "#f0f9ff", "#0369a1", THEME_PHOTOS.addFirstProduct),
+  t("money", "Money", "💸", "Get paid", "#10b981", "#ecfdf5", "#047857", THEME_PHOTOS.dukaPay),
+  t("brand", "Brand", "🎨", "Look the part", "#8b5cf6", "#f5f3ff", "#6d28d9", THEME_PHOTOS.brand),
+  t("share", "Share", "📣", "Spread the word", "#f97316", "#fff7ed", "#c2410c", THEME_PHOTOS.shareLink),
+  t("whatsapp", "WhatsApp", "💬", "New feature", "#25d366", "#f0fdf4", "#15803d", THEME_PHOTOS.whatsapp, "#052e16"),
+  t("search", "Search", "🔍", "Get found", "#3b82f6", "#eff6ff", "#1d4ed8", THEME_PHOTOS.search),
+  t("boost", "Boost", "⚡", "Quick wins", "#eab308", "#fefce8", "#a16207", THEME_PHOTOS.growth, "#000000"),
+  t("festive", "Festive", "🎄", "Season's sales", "#dc2626", "#fef2f2", "#b91c1c", THEME_PHOTOS.festive),
+  t("pro", "Pro", "🚀", "Go Pro", "#18181b", "#f4f4f5", "#b45309", THEME_PHOTOS.money),
+  t("space", "Space", "📦", "Room to grow", "#6366f1", "#eef2ff", "#4338ca", THEME_PHOTOS.addFirstProduct),
+  t("domain", "Domain", "🌐", "Own your address", "#0891b2", "#ecfeff", "#0e7490", THEME_PHOTOS.ownDomain),
+  t("trophy", "Trophy", "🏆", "Top seller", "#ca8a04", "#fefce8", "#a16207", THEME_PHOTOS.trophy, "#000000"),
+  t("renew", "Renew", "🔁", "Welcome back", "#e11d48", "#fff1f2", "#be123c", THEME_PHOTOS.subscription),
   // Mostly for vendor broadcasts (store -> shoppers)
   t("new", "New arrivals", "✨", "Just landed", "#8b5cf6", "#f5f3ff", "#6d28d9"),
   t("sale", "Sale", "🔥", "Sale on", "#ef4444", "#fef2f2", "#b91c1c"),

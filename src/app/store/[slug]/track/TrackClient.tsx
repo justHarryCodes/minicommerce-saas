@@ -436,7 +436,9 @@ export default function TrackClient({ storeSlug, initialOrder, initialPhone }: P
                   <span className="text-sm font-medium text-surface-700 dark:text-surface-300">
                     {singleOrder.order.payment_method === "bank_transfer" || singleOrder.order.payment_method === "transfer"
                       ? "Bank transfer"
-                      : "Paystack"}
+                      : singleOrder.order.payment_method === "pay_on_delivery"
+                        ? "Pay on delivery"
+                        : "Paid online"}
                   </span>
                 </div>
                 <span className={`text-sm font-bold ${PAY_STATUS[singleOrder.order.payment_status]?.color ?? "text-surface-500"}`}>

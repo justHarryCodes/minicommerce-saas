@@ -159,7 +159,7 @@ function StorePreview({
                 ) : (
                   <Building2 className="w-3 h-3" />
                 )}
-                {m === "paystack" ? "Paystack" : "Bank transfer"}
+                {m === "paystack" ? "Duka Pay" : "Bank transfer"}
               </span>
             ))
           )}
@@ -874,15 +874,16 @@ function OnboardingPage() {
                     {(
                       [
                         {
+                          // Stored as "paystack" (Duka Pay runs on it); only the name shown changed
                           id: "paystack",
-                          label: "Paystack",
-                          sub: "Cards, bank and USSD online",
+                          label: "Duka Pay",
+                          sub: "Automated payment confirmation",
                           icon: Zap,
                         },
                         {
                           id: "transfer",
                           label: "Bank transfer",
-                          sub: "You confirm payments manually",
+                          sub: "Confirm transactions manually",
                           icon: Building2,
                         },
                       ] as const

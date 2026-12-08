@@ -1,3 +1,4 @@
+import { BRAND_PHOTOS } from "@/lib/brand-photos";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -176,8 +177,8 @@ export default function AffiliateLandingPage() {
             <div className="hidden lg:block relative">
               <div className="relative h-[500px] rounded-3xl overflow-hidden shadow-2xl">
                 <Image
-                  src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=620&h=520&fit=crop&q=80"
-                  alt="Affiliate earning on Duka"
+                  src={BRAND_PHOTOS.entrepreneur}
+                  alt="A business owner working on his laptop"
                   fill
                   sizes="(min-width: 1024px) 620px, 100vw"
                   className="object-cover"

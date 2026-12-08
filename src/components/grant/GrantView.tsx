@@ -11,8 +11,8 @@ import { GRANT_PHOTOS, type GrantPhoto, type GrantPhotoKey } from "@/lib/grant-p
 import GrantCountdown from "./GrantCountdown";
 import GrantApplyPanel from "./GrantApplyPanel";
 
-// The Vendor Grant page. Real photos of Nigerian traders and makers (credited
-// at the bottom) carry the story; icons are only small accents on them.
+// The Vendor Grant page. Duka's own pictures (lib/grant-photos.ts, marked as
+// illustrations at the bottom) carry the story; icons are small accents.
 
 const SUPPORT: { photo: GrantPhotoKey; icon: LucideIcon; title: string; text: string }[] = [
   { photo: "market", icon: HandCoins, title: "Business grants", text: "Financial assistance to help merchants restock inventory, improve their operations, purchase business essentials or invest in other areas of growth." },
@@ -38,8 +38,6 @@ function Photo({ p, sizes, className = "", priority = false }: { p: GrantPhoto; 
     </div>
   );
 }
-
-const USED: GrantPhotoKey[] = ["fashion", "trader", "shoes", "market", "chat", "phones", "street", "payment"];
 
 export default function GrantView({ round }: { round: GrantRound | null }) {
   const open = roundAcceptsApplications(round);
@@ -363,24 +361,10 @@ export default function GrantView({ round }: { round: GrantRound | null }) {
         </div>
       </section>
 
-      {/* ═════════════ PHOTO CREDITS ═════════════ */}
-      <section className="px-4 py-8" style={{ background: "var(--bg-secondary)" }}>
-        <div className="mx-auto max-w-6xl">
-          <p className="text-[12px] font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>Photo credits</p>
-          <ul className="mt-2 grid gap-x-6 gap-y-1 text-[12px] leading-relaxed sm:grid-cols-2" style={{ color: "var(--text-muted)" }}>
-            {USED.map((k) => {
-              const p = P[k];
-              return (
-                <li key={k}>
-                  {p.alt}: photo by{" "}
-                  <a href={p.page} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-amber-600">{p.author}</a>,{" "}
-                  <a href={p.licence.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-amber-600">{p.licence.name}</a>, via Wikimedia Commons (cropped).
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </section>
+      {/* Duka's own pictures: no credits needed, but say what they are */}
+      <p className="px-4 py-6 text-center text-[12px]" style={{ background: "var(--bg-secondary)", color: "var(--text-muted)" }}>
+        Pictures on this page are illustrations, not past grant recipients.
+      </p>
 
       <Footer />
     </div>

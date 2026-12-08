@@ -29,9 +29,7 @@ export default function GrantHomeSection({ round }: { round: GrantRound | null }
             <Image src={photo.src} alt={photo.alt} fill sizes="(min-width: 1024px) 520px, 100vw" className="object-cover" />
           </div>
           <figcaption className="mt-2 text-[11px]" style={{ color: "var(--text-muted)" }}>
-            Mile 12 market, Lagos. Photo:{" "}
-            <a href={photo.page} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{photo.author}</a>,{" "}
-            <a href={photo.licence.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{photo.licence.name}</a>
+            Illustration. Not a past grant recipient.
           </figcaption>
         </figure>
 

@@ -302,7 +302,7 @@ export default async function HomePage() {
   const steps = [
     { n: "01", title: "Add your first product", img: PHOTO.maker },
     { n: "02", title: "Make the store yours", img: PHOTO.rack },
-    { n: "03", title: "Share the link. Get paid.", img: PHOTO.founder },
+    { n: "03", title: "Share the link. Get paid.", img: PHOTO.share },
   ];
 
   const H2 = "text-[2.5rem] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-6xl lg:text-7xl";

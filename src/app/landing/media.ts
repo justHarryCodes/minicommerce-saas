@@ -1,15 +1,20 @@
+import { BRAND_PHOTOS } from "@/lib/brand-photos";
+
 // Photography and sample products for the landing page's screens.
 // Unsplash resizes by URL (see lib/image-loader.ts), so one id serves every size.
 
 const U = (id: string, w = 800, h = 800) =>
   `https://images.unsplash.com/${id}?w=${w}&h=${h}&fit=crop&q=75`;
 
+// Duka's own pictures (lib/brand-photos.ts): people shown on the landing page
+// are never stock models presented as Duka sellers
 export const PHOTO = {
-  founder: U("photo-1611432579699-484f7990b127", 900, 1100),
-  boutique: U("photo-1567401893414-76b7b1e5a7a5", 900, 1100),
-  team: U("photo-1542744173-8e7e53415bb0", 900, 1100),
-  maker: U("photo-1522529599102-193c0d76b5b6", 800, 1000),
-  rack: U("photo-1490481651871-ab68de25d43d", 800, 1000),
+  founder: BRAND_PHOTOS.packingOrders,
+  boutique: BRAND_PHOTOS.brand,
+  team: BRAND_PHOTOS.growth,
+  maker: BRAND_PHOTOS.addFirstProduct,
+  rack: BRAND_PHOTOS.ownDomain,
+  share: BRAND_PHOTOS.shareLink,
 };
 
 export type SampleProduct = { name: string; price: number; was?: number; img: string };
