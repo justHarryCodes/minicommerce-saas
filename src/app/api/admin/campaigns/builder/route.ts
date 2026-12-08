@@ -2,6 +2,7 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { logAdminAction, verifyAdminSession } from "@/lib/admin-auth";
 import { emailConfigured, sendEmail } from "@/lib/notify/providers";
+import { enqueue } from "@/lib/queue";
 import { unsubscribeUrl } from "@/lib/notify/setup-reminders";
 import {
   ACTIVITIES, type Activity, audienceCount, audienceOptions, audienceSample, campaignEmail, CHANNELS, createCampaign, ensureCampaignTables, runCampaign,
@@ -71,6 +72,9 @@ export async function POST(req: NextRequest) {
   const { id, size } = await createCampaign(content, d.audience, admin.email);
   if (!size) return NextResponse.json({ error: "No stores match this audience" }, { status: 422 });
   await logAdminAction({ adminUid: admin.firebaseUid, adminEmail: admin.email, action: "campaign_send", targetType: "campaign", targetId: id, details: { name: content.name, channels: content.channels, size } }).catch(() => {});
-  after(() => runCampaign(id).then(() => undefined, (e) => console.error("[campaign] failed:", e)));
+  // The worker sends it when one is running; otherwise send after replying
+  if (!(await enqueue("campaign.run", { campaignId: id }, { jobId: `campaign-${id}` }))) {
+    after(() => runCampaign(id).then(() => undefined, (e) => console.error("[campaign] failed:", e)));
+  }
   return NextResponse.json({ ok: true, id, size });
 }

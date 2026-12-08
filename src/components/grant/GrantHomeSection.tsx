@@ -1,71 +1,86 @@
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, GraduationCap, HandCoins, Megaphone, Package, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { roundAcceptsApplications, type GrantRound } from "@/lib/grants-shared";
+import { GRANT_PHOTOS } from "@/lib/grant-photos";
 import GrantCountdown from "./GrantCountdown";
 
-/** Homepage band: the Duka Vendor Grant & Support Fund, with the live round. */
+/**
+ * Homepage band for the Duka Vendor Grant & Support Fund. Deliberately
+ * plain: a real photo, a straight headline, three steps and the live round,
+ * like a notice in a newspaper rather than an ad.
+ */
 export default function GrantHomeSection({ round }: { round: GrantRound | null }) {
   const open = roundAcceptsApplications(round);
+  const photo = GRANT_PHOTOS.trader;
+  const minProducts = round?.min_products ?? 30;
+  const steps = [
+    { t: "Set up your store", d: `${minProducts} different products, your logo and your details filled in.` },
+    { t: "Apply in two minutes", d: "Your name, email and store link. No login needed." },
+    { t: "One business is picked each month", d: "They get a grant, plus help with marketing, packaging and delivery." },
+  ];
+
   return (
-    <section className="px-4 py-20 sm:py-24">
-      <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-[#05090a] text-white">
-        <div className="pointer-events-none absolute inset-0" aria-hidden>
-          <div className="absolute -left-20 -top-32 h-[380px] w-[520px] rounded-full bg-amber-500 opacity-30 blur-[110px]" />
-          <div className="absolute -bottom-32 right-0 h-[320px] w-[460px] rounded-full bg-orange-600 opacity-25 blur-[110px]" />
-          <div className="absolute inset-0 opacity-[0.06] [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:22px_22px]" />
-        </div>
-        <div className="relative grid gap-10 p-7 sm:p-12 lg:grid-cols-[1.2fr_1fr] lg:items-center">
-          <div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[13px] font-semibold ring-1 ring-white/15">
-              <Sparkles className="h-4 w-4 text-amber-400" /> New · Duka Vendor Grant &amp; Support Fund
-            </span>
-            <h2 className="mt-5 text-3xl font-black leading-tight tracking-tight sm:text-5xl">
-              Grow your business <span className="text-amber-400">with Duka&apos;s support.</span>
-            </h2>
-            <p className="mt-4 max-w-xl text-lg leading-relaxed text-white/70">
-              Every month, one ambitious merchant receives business support from Duka, plus guidance on marketing, branding, packaging and logistics. Sales aren&apos;t a criterion: a properly set-up store is.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-2">
-              {[
-                { icon: HandCoins, t: "Business grant" },
-                { icon: Megaphone, t: "Marketing" },
-                { icon: Package, t: "Packaging" },
-                { icon: GraduationCap, t: "Mentorship" },
-              ].map((x) => (
-                <span key={x.t} className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.07] px-3 py-1.5 text-sm text-white/80 ring-1 ring-white/10">
-                  <x.icon className="h-4 w-4 text-amber-400" /> {x.t}
+    <section className="px-4 py-20 sm:py-28" style={{ background: "var(--bg-secondary)" }}>
+      <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:items-center lg:gap-16">
+        {/* The people this is for */}
+        <figure>
+          <div className="relative aspect-[4/5] overflow-hidden bg-zinc-200 sm:aspect-[5/4] lg:aspect-[4/5] dark:bg-zinc-800">
+            <Image src={photo.src} alt={photo.alt} fill sizes="(min-width: 1024px) 520px, 100vw" className="object-cover" />
+          </div>
+          <figcaption className="mt-2 text-[11px]" style={{ color: "var(--text-muted)" }}>
+            Mile 12 market, Lagos. Photo:{" "}
+            <a href={photo.page} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{photo.author}</a>,{" "}
+            <a href={photo.licence.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{photo.licence.name}</a>
+          </figcaption>
+        </figure>
+
+        <div>
+          <p className="text-[13px] font-semibold" style={{ color: "var(--text-muted)" }}>
+            Duka Vendor Grant &amp; Support Fund
+          </p>
+          <h2 className="mt-3 text-[2.25rem] font-semibold leading-[1.05] tracking-[-0.03em] sm:text-5xl" style={{ color: "var(--text-primary)" }}>
+            Every month, we back one Nigerian business.
+          </h2>
+          <p className="mt-5 max-w-xl text-lg leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+            A grant to restock or grow, and real help from our team with marketing, packaging and delivery. You don&apos;t need big sales to apply. You need a store that&apos;s properly set up.
+          </p>
+
+          <ol className="mt-8 border-t" style={{ borderColor: "var(--border)" }}>
+            {steps.map((s, i) => (
+              <li key={s.t} className="flex gap-5 border-b py-4" style={{ borderColor: "var(--border)" }}>
+                <span className="w-6 shrink-0 pt-0.5 font-mono text-sm font-bold text-amber-600 dark:text-amber-400">{i + 1}</span>
+                <span>
+                  <span className="block text-[16px] font-semibold" style={{ color: "var(--text-primary)" }}>{s.t}</span>
+                  <span className="mt-0.5 block text-[14.5px]" style={{ color: "var(--text-secondary)" }}>{s.d}</span>
                 </span>
-              ))}
-            </div>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/grant#apply" className="inline-flex h-12 items-center gap-2 rounded-xl bg-amber-400 px-6 text-[15px] font-bold text-black transition hover:bg-amber-300">
-                {open ? "Apply now" : "Learn how to apply"} <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link href="/grant" className="inline-flex h-12 items-center rounded-xl px-5 text-[15px] font-semibold ring-1 ring-white/25 hover:bg-white/10">
-                About the fund
-              </Link>
-            </div>
+              </li>
+            ))}
+          </ol>
+
+          {/* This round, said plainly */}
+          <div className="mt-6">
+            {open && round?.closes_at ? (
+              <>
+                <span className="inline-flex items-center gap-2 text-[14px]" style={{ color: "var(--text-secondary)" }}>
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden />
+                  {round.title} is open. Closes in <GrantCountdown closesAt={round.closes_at} tone="light" size="text" />
+                </span>
+              </>
+            ) : (
+              <span className="text-[14px]" style={{ color: "var(--text-secondary)" }}>
+                {open ? `${round?.title ?? "This month's round"} is open now.` : "The next round opens soon. Get your store ready now."}
+              </span>
+            )}
           </div>
 
-          <div className="rounded-[1.5rem] bg-white/[0.06] p-6 ring-1 ring-white/15 backdrop-blur-xl sm:p-7">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-semibold text-white/70">{round?.title ?? "Monthly round"}</p>
-              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${open ? "bg-emerald-400/15 text-emerald-300 ring-1 ring-emerald-400/30" : "bg-white/10 text-white/70 ring-1 ring-white/15"}`}>
-                <span className={`h-1.5 w-1.5 rounded-full ${open ? "animate-pulse bg-emerald-400" : "bg-white/50"}`} /> {open ? "Open" : "Opening soon"}
-              </span>
-            </div>
-            <p className="mt-4 text-3xl font-black leading-tight tracking-tight">Monthly business support</p>
-            <p className="mt-1 text-sm text-white/60">for one selected business</p>
-            <div className="mt-6 border-t border-white/10 pt-5">
-              {open && round?.closes_at ? (
-                <>
-                  <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-white/60">Applications close in</p>
-                  <GrantCountdown closesAt={round.closes_at} size="sm" />
-                </>
-              ) : (
-                <p className="text-sm text-white/70">You&apos;ll need a properly set-up store: {round?.min_products ?? 30} different products, a logo and your details filled in.</p>
-              )}
-            </div>
+          <div className="mt-7 flex flex-wrap items-center gap-5">
+            <Link href="/grant#apply" className="inline-flex h-12 items-center gap-2 bg-zinc-900 px-6 text-[15px] font-semibold text-white transition hover:bg-zinc-700 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200">
+              {open ? "Apply for this round" : "See how to apply"} <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link href="/grant#terms" className="text-[15px] font-semibold underline underline-offset-4" style={{ color: "var(--text-primary)" }}>
+              Read the terms
+            </Link>
           </div>
         </div>
       </div>

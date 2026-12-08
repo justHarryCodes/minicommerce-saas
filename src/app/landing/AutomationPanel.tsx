@@ -11,7 +11,7 @@ const AUTOMATIONS = [
   { icon: Bot, title: "WhatsApp shop bot", caption: "Answers and sells 24/7", msg: "🛍️ Welcome! Browse products, add to cart, checkout here." },
   { icon: Receipt, title: "Receipts & invoices", caption: "Sent for every order", msg: "🧾 Payment received: ₦24,500. Thank you!" },
   { icon: Package, title: "Low stock alerts", caption: "Know before you run out", msg: "⚠️ Only 2 left: Ankara Wrap Dress (M)" },
-  { icon: CreditCard, title: "Next-day payouts", caption: "Straight to your bank", msg: "💸 ₦186,000 paid out to your account" },
+  { icon: CreditCard, title: "Next-working-day payouts", caption: "Straight to your bank", msg: "💸 ₦186,000 paid out to your account" },
 ] as const;
 
 export default function AutomationPanel() {

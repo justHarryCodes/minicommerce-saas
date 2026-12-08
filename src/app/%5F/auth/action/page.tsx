@@ -8,7 +8,7 @@ import AuthActionHandler from "./AuthActionHandler";
 // "%5F" because Next.js treats folders starting with "_" as private.)
 // Set as the custom action URL in Firebase → Authentication → Templates.
 export const metadata: Metadata = {
-  title: "Account · Duka",
+  title: "Account",
   robots: { index: false, follow: false },
 };
 

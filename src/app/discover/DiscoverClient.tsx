@@ -700,7 +700,7 @@ export default function DiscoverClient({
               className="mt-1 text-sm sm:text-base"
               style={{ color: "var(--text-secondary)" }}
             >
-              Shop from verified Nigerian vendors —{" "}
+              Shop from Nigerian businesses on Duka Nigeria —{" "}
               {totalCount > 0
                 ? `${totalCount}+ stores and growing`
                 : "browse stores and products"}

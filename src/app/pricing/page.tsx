@@ -26,7 +26,7 @@ export const metadata = {
   title: "Pricing",
   alternates: { canonical: "/pricing" },
   description:
-    "Simple, transparent pricing for Nigerian vendors — start free, upgrade when you grow.",
+    "Duka Nigeria pricing: start your online store free, upgrade when you grow. No setup fees, no card to start, cancel anytime.",
 };
 
 interface Plan {
@@ -54,8 +54,8 @@ const INCLUDED = [
   },
   {
     icon: Wallet,
-    title: "Paystack and bank transfer",
-    text: "Cards, bank transfer and USSD. Duka never holds your money.",
+    title: "Duka Pay and bank transfer",
+    text: "Card, transfer and USSD with Duka Pay (1% per online payment, plus Paystack's fee), or direct bank transfer at no Duka fee. Duka never holds your money.",
   },
   {
     icon: LayoutDashboard,
@@ -80,15 +80,15 @@ const INCLUDED = [
   },
   {
     icon: ShieldCheck,
-    title: "Marketplace listing",
-    text: "Your store appears in the Duka vendor directory.",
+    title: "Duka Discover listing",
+    text: "Once you add products, your store is listed on Duka Discover for shoppers to find.",
   },
 ];
 
 const FAQ = [
   {
     q: "Is there really no setup fee?",
-    a: "Correct. You can create a store and start listing products for free, with no upfront cost. You only pay if you choose to upgrade for more products or reels.",
+    a: "Correct. Create your store and start selling for free, with no upfront cost. You only pay if you upgrade: for more products and reels, your own .com, discount codes, cart reminders and analytics.",
   },
   {
     q: "Can I switch plans later?",
@@ -96,7 +96,7 @@ const FAQ = [
   },
   {
     q: "How do I get paid?",
-    a: "Customers pay you directly via Paystack (cards, bank transfer, USSD) or manual bank transfer confirmed in your dashboard. Duka never holds your money.",
+    a: "Customers pay by card, bank transfer or USSD with Duka Pay, and the money settles to your bank account the next working day. Duka Pay costs 1% per online payment, plus Paystack's standard fee. You can also accept direct bank transfers (you confirm them in your dashboard) or pay on delivery, with no Duka fee. Duka never holds your money.",
   },
   {
     q: "What happens if I go over my product limit?",
@@ -175,8 +175,9 @@ export default async function PricingPage() {
             className="mx-auto max-w-xl text-lg leading-relaxed"
             style={{ color: "var(--text-secondary)" }}
           >
-            Launch your online store for free. Pay only when you need more
-            products or reels. No setup fees, no hidden charges, cancel anytime.
+            Stop selling in DMs. Launch your online store for free and pay only
+            when you need more. No setup fees and no hidden charges: online
+            payments with Duka Pay cost 1% plus Paystack&apos;s fee. Cancel anytime.
           </p>
 
           <ul
@@ -644,7 +645,7 @@ export default async function PricingPage() {
           </div>
           <div className="relative">
             <h2 className="mb-4 text-3xl font-black text-black sm:text-5xl">
-              Your store is 10 minutes away
+              Your store is minutes away
             </h2>
             <p className="mx-auto mb-8 max-w-xl text-lg text-black/70">
               Start on the free plan today. Upgrade only when your business

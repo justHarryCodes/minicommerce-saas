@@ -10,7 +10,7 @@ type Params = Promise<{ slug: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const post = await getPublishedPost((await params).slug).catch(() => null);
-  if (!post) return { title: "Article not found · Duka Blog" };
+  if (!post) return { title: "Article not found · Blog" };
   const title = post.seo_title || post.title;
   const description = post.seo_description || blogExcerpt(post, 160);
   const url = `/blog/${post.slug}`;
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     alt: post.title,
   };
   return {
-    title: `${title} · Duka Blog`,
+    title: `${title} · Blog`,
     description,
     alternates: { canonical: url },
     openGraph: {

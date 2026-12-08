@@ -10,8 +10,8 @@ const SITE = (process.env.NEXT_PUBLIC_APP_URL || "https://dukanigeria.com").repl
 export const metadata: Metadata = {
   // Relative canonicals / OG images resolve against this (stores override it with their own address)
   metadataBase: new URL(`${SITE}/`),
-  title: { default: "Duka by Awarizon", template: "%s | Duka" },
-  description: "Create your online store in Nigeria, or discover and shop from verified Nigerian vendors on Duka.",
+  title: { default: "Duka Nigeria: stop selling in DMs", template: "%s | Duka Nigeria" },
+  description: "Stop selling in DMs. Create your own online store in minutes, get paid by card, transfer and USSD, and sell on WhatsApp, Instagram, TikTok and Google.",
   applicationName: "Duka",
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } },
   openGraph: { type: "website", siteName: "Duka", locale: "en_NG", images: [{ url: "/icons/icon-512.png", width: 512, height: 512, alt: "Duka" }] },
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Duka",
+    title: "Duka Nigeria",
   },
   // Meta Business Manager domain verification for dukanigeria.com
   other: {

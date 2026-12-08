@@ -5,7 +5,7 @@
 // (sticky, search, categories, logo size, colour) in the theme studio.
 // All bars share state, the slide-out menu, cart and search.
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { LazyMotion } from "framer-motion";
 import { useStore } from "@/lib/store-context";
@@ -43,6 +43,12 @@ export default function StorefrontNav({ store, categories }: { store: Store; cat
   const [cartOpen, setCartOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
+  // "View cart" from elsewhere on the page (e.g. after adding from a reel)
+  useEffect(() => {
+    const open = () => setCartOpen(true);
+    window.addEventListener("sf:open-cart", open);
+    return () => window.removeEventListener("sf:open-cart", open);
+  }, []);
 
   const value = useNavValue(store, categories, theme.layout.navOptions, {
     menu: () => setMenuOpen(true),

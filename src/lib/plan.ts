@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import * as React from 'react'
 import { queryOne } from './db'
+import { cacheDel, cacheDelPattern, getOrSet, l1DeletePrefix } from './redis'
 import { FEATURES, FREE_LIMITS, featuresForPlan, type Feature } from './features-shared'
 
 // Per-request memo in server components; a plain call elsewhere (route
@@ -40,9 +41,20 @@ const PLAN_TTL_MS = 30_000
 const planMemo = new Map<string, { plan: EffectivePlan; at: number }>()
 
 export function invalidatePlanCache(storeId?: string): void {
-  if (storeId) planMemo.delete(storeId)
-  else planMemo.clear()
+  if (storeId) {
+    planMemo.delete(storeId)
+    void cacheDel(planKey(storeId))
+  } else {
+    // A plan itself changed (Admin -> Plans): every store's resolved plan may differ
+    planMemo.clear()
+    l1DeletePrefix('plan:eff:')
+    void cacheDelPattern('plan:eff:*')
+  }
 }
+
+// Shared by every server process (the in-memory memo above is per process)
+const planKey = (storeId: string) => `plan:eff:${storeId}`
+const PLAN_REDIS_TTL = 60
 
 // Resolves the plan that actually applies to a store right now. A store always
 // resolves to at least the Free plan — an expired or missing paid plan falls
@@ -51,7 +63,7 @@ export function invalidatePlanCache(storeId?: string): void {
 export const getEffectivePlan = cache(async (storeId: string): Promise<EffectivePlan> => {
   const memo = planMemo.get(storeId)
   if (memo && Date.now() - memo.at < PLAN_TTL_MS) return memo.plan
-  const plan = await loadEffectivePlan(storeId)
+  const plan = (await getOrSet(planKey(storeId), () => loadEffectivePlan(storeId), PLAN_REDIS_TTL)) ?? (await loadEffectivePlan(storeId))
   if (planMemo.size > 5000) planMemo.clear()
   planMemo.set(storeId, { plan, at: Date.now() })
   return plan

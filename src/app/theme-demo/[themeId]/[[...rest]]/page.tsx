@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const theme = getTheme((await params).themeId);
   if (!theme) return {};
   return {
-    title: `${theme.name} — storefront theme demo | Duka`,
+    title: `${theme.name}: store theme demo`,
     description: theme.tagline,
     robots: { index: false, follow: false },
   };

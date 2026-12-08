@@ -40,11 +40,21 @@ describe("embedded signup config", () => {
 
   it("reads the flow (featureType) from the hosted link, or the override", () => {
     delete process.env.META_ES_FEATURE_TYPE;
+    delete process.env.META_ES_CONFIG_ID;
     process.env.META_ES_HOSTED_URL = hosted({ version: "v4", sessionInfoVersion: "3", featureType: "whatsapp_business_app_onboarding" });
     expect(embeddedSignupFeatureType()).toBe("whatsapp_business_app_onboarding");
     expect(isBusinessAppOnboarding()).toBe(true);
     process.env.META_ES_FEATURE_TYPE = "only_waba_sharing";
     expect(isBusinessAppOnboarding()).toBe(false);
+  });
+
+  it("never pairs the hosted link's flow with a different config id", () => {
+    delete process.env.META_ES_FEATURE_TYPE;
+    process.env.META_ES_HOSTED_URL = hosted({ featureType: "whatsapp_business_app_onboarding" }, "1234567890123456");
+    process.env.META_ES_CONFIG_ID = "9876543210";
+    expect(embeddedSignupFeatureType()).toBe("");
+    process.env.META_ES_CONFIG_ID = "1234567890123456";
+    expect(embeddedSignupFeatureType()).toBe("whatsapp_business_app_onboarding");
   });
 
   it("turns the popup on from the hosted link alone", () => {

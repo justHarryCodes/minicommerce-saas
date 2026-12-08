@@ -37,6 +37,10 @@ import Faq from "./landing/Faq";
 import Icon3D, { type Tone } from "./landing/Icon3D";
 import { PHOTO } from "./landing/media";
 import { Reveal } from "./landing/Reveal";
+import ToolStack from "./landing/ToolStack";
+import ThemeStory from "./landing/ThemeStory";
+import WelcomeGuide from "./landing/WelcomeGuide";
+import { THEME_COUNT, themeStoryItems } from "@/lib/themes/story";
 import WhatsAppScreen from "./landing/screens/WhatsAppScreen";
 import {
   CheckoutScreen,
@@ -52,10 +56,10 @@ import SocialIcon, { type SocialName } from "@/components/SocialIcon";
 export const metadata: Metadata = {
   title: {
     absolute:
-      "Duka - Create your online store in Nigeria | Sell on WhatsApp & Instagram",
+      "Duka Nigeria: stop selling in DMs. Create your online store in minutes",
   },
   description:
-    "Start your online store free in minutes. Get your own website, take payments by card, transfer and USSD, manage orders and deliveries, and sell on WhatsApp, Instagram and Google.",
+    "Stop selling in DMs. Start your online store free in minutes: your own website, payments by card, transfer and USSD, orders and delivery in one place, and selling on WhatsApp, Instagram, TikTok and Google.",
   alternates: { canonical: "/" },
   keywords: [
     "online store Nigeria",
@@ -64,6 +68,7 @@ export const metadata: Metadata = {
     "sell on Instagram",
     "Shopify alternative Nigeria",
     "create online shop",
+    "Duka Nigeria",
     "Duka",
   ],
 };
@@ -200,12 +205,12 @@ export default async function HomePage() {
 
   const faq = [
     {
-      q: "Is Duka really free to start?",
+      q: "Is Duka Nigeria really free to start?",
       a: "Yes. Create your store and start taking orders on the Free plan. Upgrade only when you need more.",
     },
     {
       q: "How do my customers pay?",
-      a: "Card, bank transfer, USSD or pay on delivery. Money lands in your bank account.",
+      a: "By card, bank transfer or USSD with Duka Pay (1% per online payment, plus Paystack's fee), by direct bank transfer, or on delivery. The money goes to your own bank account.",
     },
     {
       q: "Can I sell on WhatsApp and Instagram?",
@@ -223,25 +228,25 @@ export default async function HomePage() {
       tone: "green" as const,
       icon: Smartphone,
       title: "Start from your phone",
-      lead: "First sale before lunch.",
-      rest: "Your store, live today, for ₦0.",
+      lead: "Live in minutes.",
+      rest: "Your own store link, for ₦0.",
       img: PHOTO.founder,
     },
     {
-      plan: "Grow",
+      plan: "Pro",
       tone: "amber" as const,
       icon: TrendingUp,
       title: "Grow into a brand",
       lead: "Bring buyers back.",
-      rest: "Discount codes, cart reminders and analytics.",
+      rest: "Your own .com, discount codes, cart reminders and analytics.",
       img: PHOTO.boutique,
     },
     {
-      plan: "Pro",
+      plan: "Business",
       tone: "violet" as const,
       icon: Building2,
       title: "Run it like a company",
-      lead: "Your own .com.",
+      lead: "Room for a big catalogue.",
       rest: "Staff accounts for your packers, cashiers and managers.",
       img: PHOTO.team,
     },
@@ -266,7 +271,7 @@ export default async function HomePage() {
       tone: "green" as const,
       title: "Checkout that collects the money.",
       caption: "No more “send proof of payment”.",
-      points: ["Card, transfer, USSD", "Pay on delivery", "Paystack-secured"],
+      points: ["Card, transfer, USSD", "Pay on delivery", "Duka Pay, secured by Paystack"],
       screen: <CheckoutScreen className="w-[250px] sm:w-[270px]" />,
       glow: "rgba(16,185,129,0.35)",
     },
@@ -286,9 +291,9 @@ export default async function HomePage() {
       eyebrow: "Get found",
       icon: Search,
       tone: "blue" as const,
-      title: "Found on Google. Discovered on Duka.",
+      title: "Found on Google. Discovered on Duka Nigeria.",
       caption: "Customers who don’t follow you yet.",
-      points: ["Products show on Google", "Listed on Duka Discover", "Verified badge"],
+      points: ["Products show on Google", "Listed on Duka Discover", "Verified-seller badge"],
       screen: <SearchScreen className="w-full max-w-[560px]" />,
       glow: "rgba(59,130,246,0.35)",
     },
@@ -303,12 +308,14 @@ export default async function HomePage() {
   const H2 = "text-[2.5rem] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-6xl lg:text-7xl";
 
   return (
-    <div className="min-h-screen overflow-x-hidden" style={{ background: "var(--bg)" }}>
+    <div className="min-h-screen overflow-x-clip" style={{ background: "var(--bg)" }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(platformLd()) }} />
       <HomeNav overlay />
 
       {/* ═════════════ VIDEO HEADER ═════════════ */}
       <VideoHero storeCount={totalStores} />
+      {/* Welcome guide: one-question pop-ups for visitors (lead engine) */}
+      <WelcomeGuide />
 
       {/* ═════════════ STOP SELLING IN DMs ═════════════ */}
       <section id="how-duka-works" className="scroll-mt-16 px-4 pb-24 pt-24 sm:pb-32 sm:pt-32">
@@ -376,7 +383,7 @@ export default async function HomePage() {
       {/* ═════════════ DUKA TOOLS ═════════════ */}
       <section id="tools" className="scroll-mt-20 px-4 py-24 sm:py-32">
         <div className="mx-auto max-w-7xl">
-          <Reveal className="mb-16 sm:mb-24">
+          <Reveal className="mb-12 sm:mb-16">
             <h2 className={H2}>
               <span style={{ color: "var(--text-primary)" }}>Every tool your store needs.</span>
               <br />
@@ -384,40 +391,58 @@ export default async function HomePage() {
             </h2>
           </Reveal>
 
-          <div className="space-y-20 sm:space-y-32">
-            {tools.map((t, i) => {
-              const flip = i % 2 === 1;
-              return (
-                <div key={t.title} id={t.id} className="grid scroll-mt-24 items-center gap-10 lg:grid-cols-2 lg:gap-16">
-                  <Reveal className={flip ? "lg:order-2" : ""}>
-                    <Icon3D icon={t.icon} tone={t.tone} size={60} />
-                    <p className="mt-6 text-xs font-bold uppercase tracking-[0.2em] text-amber-500">{t.eyebrow}</p>
-                    <h3 className="mt-2 text-3xl font-semibold leading-[1.05] tracking-[-0.03em] sm:text-5xl" style={{ color: "var(--text-primary)" }}>
+          {/* Cards stack as you scroll (one chamfered corner, top right) */}
+          <ToolStack
+            cards={tools.map((t, i) => ({
+              id: t.id,
+              node: (
+                <article key={t.id} className="grid min-h-[calc(100svh-7.5rem)] gap-6 p-6 sm:min-h-0 sm:p-10 lg:h-[560px] lg:grid-cols-[1fr_1.05fr] lg:gap-10" style={{ background: "var(--bg-secondary)" }}>
+                  <div className="flex flex-col justify-center">
+                    <div className="flex items-center gap-3">
+                      <Icon3D icon={t.icon} tone={t.tone} size={52} />
+                      <span className="font-mono text-xs font-bold tracking-[0.2em]" style={{ color: "var(--text-muted)" }}>
+                        {String(i + 1).padStart(2, "0")} / {String(tools.length).padStart(2, "0")}
+                      </span>
+                    </div>
+                    <p className="mt-5 text-xs font-bold uppercase tracking-[0.2em] text-amber-500">{t.eyebrow}</p>
+                    <h3 className="mt-2 text-[1.9rem] font-semibold leading-[1.05] tracking-[-0.03em] sm:text-5xl" style={{ color: "var(--text-primary)" }}>
                       {t.title}
                     </h3>
-                    <p className="mt-3 text-lg" style={{ color: "var(--text-muted)" }}>{t.caption}</p>
-                    <ul className="mt-7 space-y-3">
+                    <p className="mt-3 text-base sm:text-lg" style={{ color: "var(--text-muted)" }}>{t.caption}</p>
+                    <ul className="mt-5 space-y-2.5 sm:mt-7 sm:space-y-3">
                       {t.points.map((p) => (
-                        <li key={p} className="flex items-center gap-3 font-semibold" style={{ color: "var(--text-primary)" }}>
-                          <Icon3D icon={Check} tone="green" size={24} /> {p}
+                        <li key={p} className="flex items-center gap-3 text-[15px] font-semibold sm:text-base" style={{ color: "var(--text-primary)" }}>
+                          <Icon3D icon={Check} tone="green" size={22} /> {p}
                         </li>
                       ))}
                     </ul>
-                  </Reveal>
-                  <Reveal delay={0.1} className={flip ? "lg:order-1" : ""}>
-                    <div className="relative flex min-h-[460px] items-center justify-center overflow-hidden rounded-[2rem] border px-5 py-12 sm:min-h-[620px]" style={{ borderColor: "var(--border)", background: "var(--bg-secondary)" }}>
-                      {/* Glow + rings */}
-                      <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(circle at 50% 50%, ${t.glow}, transparent 62%)` }} />
-                      {[260, 400, 540, 680].map((d) => (
-                        <span key={d} className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border" style={{ width: d, height: d, borderColor: "var(--border)" }} />
-                      ))}
-                      <div className="relative w-full flex justify-center">{t.screen}</div>
-                    </div>
-                  </Reveal>
-                </div>
-              );
-            })}
-          </div>
+                  </div>
+                  <div className="relative flex h-[300px] items-center justify-center overflow-hidden sm:h-[420px] lg:h-full" style={{ background: "var(--bg)" }}>
+                    {/* Glow + rings */}
+                    <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(circle at 50% 50%, ${t.glow}, transparent 62%)` }} />
+                    {[220, 360, 500, 640].map((d) => (
+                      <span key={d} className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border" style={{ width: d, height: d, borderColor: "var(--border)" }} />
+                    ))}
+                    <div className="relative flex w-full origin-center scale-[0.62] justify-center sm:scale-[0.82] lg:scale-[0.9]">{t.screen}</div>
+                  </div>
+                </article>
+              ),
+            }))}
+          />
+        </div>
+      </section>
+
+      {/* ═════════════ THEMES: A LOOK FOR EVERY BUSINESS ═════════════ */}
+      <section id="themes" className="scroll-mt-16 overflow-hidden px-4 py-24 sm:py-32" style={{ background: "var(--bg-secondary)" }}>
+        <div className="mx-auto max-w-7xl">
+          <Reveal className="mb-12 sm:mb-16">
+            <h2 className={H2}>
+              <span style={{ color: "var(--text-primary)" }}>A look for every business.</span>
+              <br />
+              <span style={{ color: "var(--text-muted)" }}>Pick one. Make it yours.</span>
+            </h2>
+          </Reveal>
+          <ThemeStory items={themeStoryItems()} total={THEME_COUNT} />
         </div>
       </section>
 
@@ -456,9 +481,9 @@ export default async function HomePage() {
           <div className="mt-14 grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-4">
             {[
               { icon: Wallet, tone: "green" as const, label: "To start", node: <CountUp to={0} prefix="₦" /> },
-              { icon: Zap, tone: "amber" as const, label: "To go live", node: <CountUp to={10} suffix="min" /> },
+              { icon: Zap, tone: "amber" as const, label: "Ways to get paid", node: <CountUp to={4} /> },
               { icon: Clock, tone: "blue" as const, label: "Your store is open", node: <CountUp to={24} suffix="/7" /> },
-              { icon: Store, tone: "pink" as const, label: "Stores powered by Duka", node: <CountUp to={Math.max(totalStores, 1)} suffix="+" /> },
+              { icon: Store, tone: "pink" as const, label: "Stores on Duka Nigeria", node: <CountUp to={Math.max(totalStores, 1)} suffix="+" /> },
             ].map((s, i) => (
               <Reveal key={s.label} delay={i * 0.08} className="border-t pt-6" >
                 <p className="flex items-center gap-2.5 font-mono text-xs font-bold uppercase tracking-[0.15em]" style={{ color: "var(--text-muted)" }}>
@@ -480,7 +505,7 @@ export default async function HomePage() {
             <h2 className={H2} style={{ color: "var(--text-primary)" }}>
               Stores powered
               <br />
-              <span style={{ color: "var(--text-muted)" }}>by Duka.</span>
+              <span style={{ color: "var(--text-muted)" }}>by Duka Nigeria.</span>
             </h2>
             <Link href="/discover" className="inline-flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-bold transition-colors hover:border-amber-400" style={{ borderColor: "var(--border-strong)", color: "var(--text-primary)" }}>
               Explore stores <ArrowRight className="h-4 w-4" />
@@ -577,7 +602,7 @@ export default async function HomePage() {
           <h2 className={H2}>
             Your brand. Your store.
             <br />
-            <span className="text-amber-400">Powered by Duka.</span>
+            <span className="text-amber-400">Out of the DMs.</span>
           </h2>
           <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
             <Link href="/auth/signup" className="group inline-flex items-center justify-center gap-2 rounded-full bg-amber-400 px-8 py-4 text-base font-bold text-black shadow-lg shadow-amber-500/30 transition-transform hover:scale-[1.03]">

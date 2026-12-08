@@ -4,7 +4,7 @@ import { verifySession } from "@/lib/auth";
 import { getStoreAccess, pausedMembershipStore } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Team access paused · Duka" };
+export const metadata = { title: "Team access paused" };
 
 export default async function TeamPausedPage() {
   const user = await verifySession();

@@ -6,24 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import localFont from "next/font/local";
 import {
-  ArrowRight,
-  ArrowUpRight,
-  BookOpen,
-  Newspaper,
-  Bot,
-  ChevronDown,
-  CornerDownLeft,
-  FileText,
-  LayoutDashboard,
-  Menu,
-  MessageCircle,
-  Scale,
-  Search,
-  ShoppingBag,
-  Store,
-  Wallet,
-  X,
-  type LucideIcon,
+  ArrowRight, ArrowUpRight, BookOpen, Newspaper, Bot, ChevronDown, CornerDownLeft, FileText, LayoutDashboard, Menu, MessageCircle, Scale, Search, ShoppingBag, Store, Wallet, X, type LucideIcon, Palette,
 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 import Icon3D, { type Tone } from "./landing/Icon3D";
@@ -78,8 +61,9 @@ const GROUPS: Group[] = [
       { href: "/#automation", title: "Sales automation", desc: "Reminders, receipts, updates", icon: Bot, tone: "amber" },
       { href: "/#tool-run", title: "Dashboard", desc: "Orders, money and stock", icon: LayoutDashboard, tone: "violet" },
       { href: "/#tool-found", title: "Get found", desc: "On Google and Duka Discover", icon: Search, tone: "blue" },
+      { href: "/themes", title: "Store themes", desc: "Preview every design live", icon: Palette, tone: "violet" },
     ],
-    promo: { title: "Nigerian stores, powered by Duka.", cta: "Start for free", href: "/auth/signup", image: "/hero-poster.jpg" },
+    promo: { title: "Stop selling in DMs. Start your store free.", cta: "Start for free", href: "/auth/signup", image: "/hero-poster.jpg" },
   },
   {
     id: "marketplace",
@@ -201,11 +185,22 @@ export default function HomeNav({ overlay = false }: { overlay?: boolean }) {
 
   const isActive = (prefixes: string[]) => prefixes.some((p) => pathname === p || pathname.startsWith(p + "/"));
 
-  // Transparent over the video until scrolled or a menu opens
+  // Over the landing video (until scrolled or a menu opens) the pills are dark glass
   const clear = overlay && !scrolled && !menu && !mobileOpen;
   const ink = clear ? "#fff" : "var(--text-primary)";
   const inkSoft = clear ? "rgba(255,255,255,0.82)" : "var(--text-secondary)";
   const group = GROUPS.find((g) => g.id === menu);
+  // One look for all three pills: each has its own background, the bar has none
+  const pill = "flex items-center rounded-full border transition-[background-color,border-color,box-shadow] duration-300";
+  const pillStyle: React.CSSProperties = clear
+    ? { background: "rgba(10,10,12,0.28)", borderColor: "rgba(255,255,255,0.18)", backdropFilter: "blur(16px) saturate(160%)", WebkitBackdropFilter: "blur(16px) saturate(160%)" }
+    : {
+        background: "color-mix(in srgb, var(--bg) 86%, transparent)",
+        borderColor: "var(--border)",
+        backdropFilter: "blur(16px) saturate(180%)",
+        WebkitBackdropFilter: "blur(16px) saturate(180%)",
+        boxShadow: "0 8px 24px -14px rgba(0,0,0,0.28)",
+      };
 
   return (
     <>
@@ -213,30 +208,22 @@ export default function HomeNav({ overlay = false }: { overlay?: boolean }) {
         ref={headerRef}
         onMouseLeave={scheduleClose}
         onMouseEnter={() => closeTimer.current && clearTimeout(closeTimer.current)}
-        className={`${overlay ? "fixed" : "sticky"} inset-x-0 top-0 z-50 transition-[transform,background-color,border-color,box-shadow] duration-300 ${
-          tucked && !menu && !mobileOpen ? "-translate-y-full" : "translate-y-0"
+        // No background of its own: just three floating pills
+        className={`pointer-events-none ${overlay ? "fixed" : "sticky"} inset-x-0 top-0 z-50 transition-transform duration-300 ${
+          tucked && !menu && !mobileOpen ? "-translate-y-[130%]" : "translate-y-0"
         }`}
-        style={{
-          background: clear ? "transparent" : "color-mix(in srgb, var(--bg) 82%, transparent)",
-          backdropFilter: clear ? "none" : "saturate(180%) blur(18px)",
-          WebkitBackdropFilter: clear ? "none" : "saturate(180%) blur(18px)",
-          borderBottom: `1px solid ${clear ? "transparent" : "var(--border)"}`,
-        }}
       >
-        {/* Soft shade so white text reads over any video frame */}
-        {clear && <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-28 bg-gradient-to-b from-black/45 to-transparent" />}
-
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:px-6 lg:h-[72px] lg:px-8">
-          {/* Logo */}
-          <Link href="/" className="mr-4 flex shrink-0 items-center gap-1.5" aria-label="Duka home">
-            <Image src="/logo-mark.png" alt="" width={23} height={36} className="h-9 w-auto object-contain" priority />
-            <span className={`${wordmarkFont.className} text-[22px] leading-none tracking-[0.04em] transition-colors`} style={{ color: ink }}>
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 pt-3 sm:px-6 lg:px-8 lg:pt-4">
+          {/* Pill 1: logo */}
+          <Link href="/" className={`${pill} pointer-events-auto h-12 shrink-0 gap-1.5 px-4`} style={pillStyle} aria-label="Duka Nigeria home">
+            <Image src="/logo-mark.png" alt="" width={23} height={36} className="h-8 w-auto object-contain" priority />
+            <span className={`${wordmarkFont.className} text-[20px] leading-none tracking-[0.04em] transition-colors`} style={{ color: ink }}>
               DUKA
             </span>
           </Link>
 
-          {/* Desktop nav */}
-          <nav aria-label="Main" className="hidden items-center lg:flex">
+          {/* Pill 2: menus (computers) */}
+          <nav aria-label="Main" className={`${pill} pointer-events-auto hidden h-12 gap-0.5 px-1.5 lg:flex`} style={pillStyle}>
             {GROUPS.map((g) => {
               const on = menu === g.id;
               return (
@@ -247,10 +234,10 @@ export default function HomeNav({ overlay = false }: { overlay?: boolean }) {
                   onClick={() => setMenu(on ? null : g.id)}
                   aria-expanded={on}
                   aria-controls="nav-panel"
-                  className="flex items-center gap-1 rounded-full px-3.5 py-2 text-[15px] font-medium transition-colors"
+                  className="flex h-9 items-center gap-1 rounded-full px-3.5 text-[14.5px] font-medium transition-colors"
                   style={{
                     color: on || isActive(g.matches) ? ink : inkSoft,
-                    background: on ? "var(--bg-tertiary)" : "transparent",
+                    background: on ? (clear ? "rgba(255,255,255,0.14)" : "var(--bg-tertiary)") : "transparent",
                   }}
                 >
                   {g.label}
@@ -261,17 +248,15 @@ export default function HomeNav({ overlay = false }: { overlay?: boolean }) {
             <Link
               href={PRICING.href}
               onMouseEnter={scheduleClose}
-              className="rounded-full px-3.5 py-2 text-[15px] font-medium transition-opacity hover:opacity-70"
+              className="flex h-9 items-center rounded-full px-3.5 text-[14.5px] font-medium transition-opacity hover:opacity-70"
               style={{ color: pathname === PRICING.href ? ink : inkSoft }}
             >
               {PRICING.label}
             </Link>
           </nav>
 
-          <div className="flex-1" />
-
-          {/* Desktop actions */}
-          <div className="hidden items-center gap-1.5 lg:flex">
+          {/* Pill 3: search, theme, log in, start (computers) */}
+          <div className={`${pill} pointer-events-auto hidden h-12 gap-1 pl-1.5 pr-1.5 lg:flex`} style={pillStyle}>
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
@@ -283,21 +268,20 @@ export default function HomeNav({ overlay = false }: { overlay?: boolean }) {
               <Search className="h-[18px] w-[18px]" />
             </button>
             <ThemeToggle className={clear ? "!text-white hover:!bg-white/15" : ""} />
-            <Link href="/auth/login" className="rounded-full px-4 py-2 text-[15px] font-medium transition-opacity hover:opacity-70" style={{ color: ink }}>
+            <Link href="/auth/login" className="flex h-9 items-center rounded-full px-3.5 text-[14.5px] font-medium transition-opacity hover:opacity-70" style={{ color: ink }}>
               Log in
             </Link>
             <Link
               href="/auth/signup"
-              className="group inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-[15px] font-semibold transition-transform hover:scale-[1.03]"
-              style={clear ? { background: "#fff", color: "#000" } : { background: "var(--text-primary)", color: "var(--bg)" }}
+              className="group inline-flex h-9 items-center gap-1.5 rounded-full bg-amber-400 px-4 text-[14.5px] font-semibold text-black transition-transform hover:scale-[1.03] hover:bg-amber-300"
             >
               Start for free
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </Link>
           </div>
 
-          {/* Mobile actions */}
-          <div className="flex items-center gap-1 lg:hidden">
+          {/* Pill 3 on phones: search, start, menu */}
+          <div className={`${pill} pointer-events-auto h-12 gap-0.5 px-1 lg:hidden`} style={pillStyle}>
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
@@ -307,12 +291,8 @@ export default function HomeNav({ overlay = false }: { overlay?: boolean }) {
             >
               <Search className="h-[18px] w-[18px]" />
             </button>
-            <Link
-              href="/auth/signup"
-              className="rounded-full px-4 py-2 text-[13px] font-semibold"
-              style={clear ? { background: "#fff", color: "#000" } : { background: "var(--text-primary)", color: "var(--bg)" }}
-            >
-              Start for free
+            <Link href="/auth/signup" className="flex h-9 items-center rounded-full bg-amber-400 px-3.5 text-[13px] font-semibold text-black">
+              Start free
             </Link>
             <button
               type="button"
@@ -328,15 +308,19 @@ export default function HomeNav({ overlay = false }: { overlay?: boolean }) {
           </div>
         </div>
 
-        {/* ───────── Desktop mega panel ───────── */}
+        {/* ───────── Desktop mega panel: a floating card under the pills ───────── */}
         <div
           id="nav-panel"
-          className={`absolute inset-x-0 top-full hidden border-b transition-all duration-200 lg:block ${
-            group ? "pointer-events-auto translate-y-0 opacity-100" : "pointer-events-none -translate-y-2 opacity-0"
+          className={`pointer-events-none absolute inset-x-0 top-full hidden px-6 pt-2 transition-all duration-200 lg:block lg:px-8 ${
+            group ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
           }`}
-          style={{ background: "var(--bg)", borderColor: "var(--border)", boxShadow: "0 30px 60px -30px rgba(0,0,0,0.35)" }}
         >
-          {group && <Panel key={group.id} group={group} onPick={() => setMenu(null)} />}
+          <div
+            className={`mx-auto max-w-7xl overflow-hidden rounded-[1.75rem] border ${group ? "pointer-events-auto" : ""}`}
+            style={{ background: "var(--bg)", borderColor: "var(--border)", boxShadow: "0 30px 60px -30px rgba(0,0,0,0.35)" }}
+          >
+            {group && <Panel key={group.id} group={group} onPick={() => setMenu(null)} />}
+          </div>
         </div>
       </header>
 
@@ -350,7 +334,7 @@ export default function HomeNav({ overlay = false }: { overlay?: boolean }) {
       {/* ───────── Mobile sheet ───────── */}
       <div
         id="nav-sheet"
-        className={`fixed inset-x-0 bottom-0 top-16 z-40 flex flex-col transition-all duration-300 ease-out lg:hidden ${
+        className={`fixed inset-x-0 bottom-0 top-[4.25rem] z-40 flex flex-col transition-all duration-300 ease-out lg:hidden ${
           mobileOpen ? "pointer-events-auto translate-y-0 opacity-100" : "pointer-events-none -translate-y-2 opacity-0"
         }`}
         style={{ background: "var(--bg)" }}

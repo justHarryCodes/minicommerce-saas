@@ -15,7 +15,7 @@ import {
 import HomeNav from "../HomeNav";
 import Footer from "@/components/Footer";
 
-export const metadata = { title: "Affiliate Program — Duka by Awarizon" };
+export const metadata = { title: "Affiliate Program" };
 
 const STEPS = [
   {
@@ -33,16 +33,16 @@ const STEPS = [
   {
     step: "03",
     icon: DollarSign,
-    title: "Earn ₦2,000 per activation",
-    desc: "When a vendor you referred registers and pays their setup fee, ₦2,000 is instantly credited to your affiliate balance.",
+    title: "Earn ₦2,000 per paying store",
+    desc: "When a store you referred pays for its first plan, ₦2,000 is credited to your affiliate balance straight away.",
   },
 ];
 
 const PERKS = [
   {
     icon: DollarSign,
-    label: "₦2,000 per activation",
-    desc: "Earn for every vendor who pays their setup fee",
+    label: "₦2,000 per paying store",
+    desc: "Earn for every store you refer that pays for a plan",
   },
   {
     icon: Wallet,
@@ -78,7 +78,7 @@ const FAQS = [
   },
   {
     q: "When do I earn the commission?",
-    a: "You earn ₦2,000 when a vendor you referred successfully registers their store AND pays the platform setup fee. Simply signing up doesn't count.",
+    a: "You earn ₦2,000 when a store you referred pays for its first plan. Simply signing up or staying on the Free plan doesn't count.",
   },
   {
     q: "How do I get paid?",
@@ -90,7 +90,7 @@ const FAQS = [
   },
   {
     q: "What happens if a referred vendor doesn't pay?",
-    a: "No commission is earned until the setup fee is paid. Referrals show as 'pending' in your dashboard until that happens.",
+    a: "No commission is earned until the store pays for its first plan. Referrals show as 'pending' in your dashboard until that happens.",
   },
   {
     q: "Can I also be a vendor on Duka?",
@@ -367,9 +367,9 @@ export default function AffiliateLandingPage() {
                 className="leading-relaxed mb-8"
                 style={{ color: "var(--text-secondary)" }}
               >
-                There&apos;s no limit on referrals or earnings. Every vendor you
-                bring to Duka who activates their store puts ₦2,000 straight
-                into your affiliate balance. Reach ₦5,000 and you can cash out
+                There&apos;s no limit on referrals or earnings. Every store you
+                bring to Duka Nigeria that pays for its first plan puts ₦2,000
+                straight into your affiliate balance. Reach ₦5,000 and you can cash out
                 to any Nigerian bank account.
               </p>
               <div className="grid grid-cols-2 gap-3">

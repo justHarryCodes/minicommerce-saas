@@ -121,6 +121,9 @@ export default function LeadsClient({ initialTab, unfinished, upgrade }: { initi
             </button>
           ))}
         </div>
+        <Link href="/admin/leads/visitors" className={`${btn} border`} style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}>
+          Website visitors →
+        </Link>
         {picked.size > 0 && (
           <Link href={`/admin/campaigns/new?stores=${storeIds.join(",")}&from=${tab}`} className={`${btn} bg-amber-400 text-black hover:bg-amber-500`}>
             <Megaphone className="h-4 w-4" /> Campaign to {picked.size} selected

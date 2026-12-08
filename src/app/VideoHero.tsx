@@ -78,11 +78,11 @@ export default function VideoHero({ storeCount }: { storeCount: number }) {
         <div className="max-w-2xl">
           <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-bold backdrop-blur-md">
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-            {storeCount > 0 ? `${storeCount}+ Nigerian stores powered by Duka` : "Nigerian stores powered by Duka"}
+            {storeCount > 0 ? `${storeCount}+ Nigerian businesses sell with Duka Nigeria` : "Nigerian businesses sell with Duka Nigeria"}
           </p>
 
           <h1 className="font-black tracking-tight">
-            <span className="sr-only">Duka: create your online store in Nigeria. </span>
+            <span className="sr-only">Duka Nigeria: stop selling in DMs and create your online store. </span>
             {/* Rotating caption: the new line rises in, the old one rises out */}
             {/* Room for 3 lines, caption pinned to the bottom: the text and buttons below never jump */}
             <span className="relative flex min-h-[3.2em] flex-col justify-end sm:min-h-[4em] text-[2.35rem] leading-[1.05] sm:text-6xl lg:text-7xl" aria-hidden>
@@ -114,7 +114,7 @@ export default function VideoHero({ storeCount }: { storeCount: number }) {
           </ul>
 
           <p className="mt-5 max-w-xl text-base text-white/80 sm:text-lg">
-            The online store builder made for Nigeria.
+            Stop selling in DMs. Run a real online store, made for how Nigeria buys.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">

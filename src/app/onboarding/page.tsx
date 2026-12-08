@@ -366,8 +366,26 @@ function OnboardingPage() {
         );
       }
 
+      // A theme picked on /themes before signing up: switch it on now. A paid
+      // theme can't be applied before it's bought, so open the theme studio.
+      let next = "/dashboard";
+      try {
+        const picked = localStorage.getItem("duka-theme-pick");
+        if (picked) {
+          localStorage.removeItem("duka-theme-pick");
+          const t = await fetch("/api/stores/theme", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ themeId: picked, customization: {} }),
+          }).catch(() => null);
+          if (!t?.ok) next = "/dashboard/themes";
+        }
+      } catch {
+        /* storage blocked */
+      }
+
       setDone(true);
-      setTimeout(() => router.push("/dashboard"), 3500);
+      setTimeout(() => router.push(next), 3500);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -597,7 +615,7 @@ function OnboardingPage() {
               <div className="mb-6 flex items-center gap-2 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-sm text-amber-800 dark:text-amber-300 font-medium">
                 🎁 Referred by{" "}
                 <strong className="font-mono">{referralCode}</strong>. Your
-                referrer earns a reward when you pay your setup fee!
+                referrer earns a reward when you pay for your first plan!
               </div>
             )}
 

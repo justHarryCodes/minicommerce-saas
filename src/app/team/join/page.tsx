@@ -6,7 +6,7 @@ import { ROLE_DESCRIPTION, ROLE_LABEL } from "@/lib/access-shared";
 import AcceptInviteButton from "./AcceptInviteButton";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Join a store team · Duka" };
+export const metadata = { title: "Join a store team" };
 
 export default async function JoinTeamPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const { token = "" } = await searchParams;

@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifySession } from "@/lib/auth";
 import cloudinary from "@/lib/cloudinary-server";
+import { compressImage } from "@/lib/media-compress";
+import { enqueue } from "@/lib/queue";
 
-const MAX_FILE_SIZE = 8 * 1024 * 1024; // 8 MB
+const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 MB in (phone cameras); ~150 KB out
 
+// Product photos, logos and banners (website and vendor app). The photo is
+// compressed here first (WebP, ~150 KB, no visible loss; lib/media-compress),
+// so Cloudinary stores and serves the small file, then a copy is queued for
+// the R2 backup.
 export async function POST(req: NextRequest) {
   try {
     const user = await verifySession();
@@ -19,18 +25,32 @@ export async function POST(req: NextRequest) {
     // kept, but stored as a flat PNG (Cloudinary converts on upload)
     const isSvg = /svg/i.test(file.type) || /\.svgz?$/i.test(file.name);
     if (file.size > MAX_FILE_SIZE)
-      return NextResponse.json({ error: "File too large (max 8 MB)" }, { status: 400 });
+      return NextResponse.json({ error: "File too large (max 15 MB)" }, { status: 400 });
 
-    const buffer = Buffer.from(await file.arrayBuffer());
+    let buffer: Buffer = Buffer.from(await file.arrayBuffer());
+    let compressed = false;
+    if (!isSvg) {
+      try {
+        const out = await compressImage(buffer);
+        if (out.format === "webp" && out.bytes < buffer.length) {
+          buffer = out.buffer;
+          compressed = true;
+        }
+      } catch (e) {
+        // A file sharp can't read (e.g. HEIC without support): let Cloudinary handle it
+        console.warn("[upload] compression skipped:", e instanceof Error ? e.message : e);
+      }
+    }
 
-    const result = await new Promise<{ secure_url: string; public_id: string }>(
+    const result = await new Promise<{ secure_url: string; public_id: string; bytes: number }>(
       (resolve, reject) => {
         const stream = cloudinary.uploader.upload_stream(
           {
             folder: `duka/${user.firebaseUid}`,
             ...(isSvg ? { format: "png" } : {}),
-            // Cap master at 1600 px — display transforms (clCard/clBanner) derive from this
-            transformation: { width: 1600, crop: "limit", quality: "auto:good" },
+            // Already compressed: store as is (re-encoding would only lose quality).
+            // Otherwise cap the master at 1600 px like before.
+            ...(compressed ? {} : { transformation: { width: 1600, crop: "limit", quality: "auto:good" } }),
             // Pre-generate common display sizes in the background
             eager: [
               { width: 480, height: 480, crop: "fill",  quality: "auto:good", fetch_format: "auto" },
@@ -44,8 +64,11 @@ export async function POST(req: NextRequest) {
       }
     );
 
+    // Second copy in Cloudflare R2 (in the background; skipped if no worker)
+    await enqueue("media.backup-image", { url: result.secure_url, publicId: result.public_id }, { jobId: `img-${result.public_id.replace(/[^A-Za-z0-9_-]/g, "_")}` });
+
     return NextResponse.json(
-      { url: result.secure_url, publicId: result.public_id },
+      { url: result.secure_url, publicId: result.public_id, bytes: result.bytes },
       { headers: { "Cache-Control": "no-store" } }
     );
   } catch (err) {

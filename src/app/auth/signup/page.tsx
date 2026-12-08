@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -59,6 +59,16 @@ const GoogleIcon = () => (
 );
 
 export default function SignupPage() {
+  // "Use this theme" on /themes: remember the pick so onboarding can apply it
+  useEffect(() => {
+    try {
+      const theme = new URLSearchParams(window.location.search).get("theme");
+      if (theme && /^[a-z0-9-]{2,40}$/.test(theme)) localStorage.setItem("duka-theme-pick", theme);
+    } catch {
+      /* storage blocked: the store just starts with the default theme */
+    }
+  }, []);
+
   const router = useRouter();
   const [showPw, setShowPw] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -282,7 +292,7 @@ export default function SignupPage() {
 
           <div className="mb-8">
             <h1 className="text-3xl font-extrabold text-zinc-900 dark:text-white mb-2">Create your account</h1>
-            <p className="text-zinc-500 dark:text-zinc-400">Free forever. No credit card required.</p>
+            <p className="text-zinc-500 dark:text-zinc-400">Start free. No card needed. Live in minutes.</p>
           </div>
 
           {/* Google sign-up */}

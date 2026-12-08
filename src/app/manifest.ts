@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Duka by Awarizon",
+    name: "Duka Nigeria",
     short_name: "Duka",
-    description: "Discover and shop from verified Nigerian vendors — Duka by Awarizon",
+    description: "Stop selling in DMs. Run your online store, or shop from Nigerian businesses on Duka Nigeria.",
     start_url: "/",
     display: "standalone",
     background_color: "#ffffff",

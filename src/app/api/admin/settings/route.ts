@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { verifyAdminSession, logAdminAction, getPlatformSettings } from '@/lib/admin-auth'
+import { cacheDel } from '@/lib/redis'
+import { verifyAdminSession, logAdminAction, getPlatformSettings, PLATFORM_SETTINGS_KEY } from '@/lib/admin-auth'
 import { query } from '@/lib/db'
 import { z } from 'zod'
 
@@ -51,6 +52,9 @@ export async function PUT(req: NextRequest) {
       [key, JSON.stringify(value), admin.firebaseUid]
     )
   }
+
+  // Everyone sees the new settings straight away
+  await cacheDel(PLATFORM_SETTINGS_KEY)
 
   await logAdminAction({
     adminUid: admin.firebaseUid,

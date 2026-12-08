@@ -160,7 +160,7 @@ export default function ResourcesPage() {
             <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>by Awarizon</span>
           </Link>
           <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-            © {new Date().getFullYear()} Duka by Awarizon. All rights reserved.
+            © {new Date().getFullYear()} Duka Nigeria, a product of Awarizon. All rights reserved.
           </p>
         </div>
       </footer>

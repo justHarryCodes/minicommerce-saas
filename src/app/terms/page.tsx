@@ -146,7 +146,7 @@ export default function TermsPage() {
           {/* ── TERMS OF USE ─────────────────────────────────── */}
           <section>
             <H1 id="terms">Terms of Use</H1>
-            <p className="text-sm text-zinc-400 mt-1 mb-6">Powered by Awarizon · Effective Date: May 25, 2026</p>
+            <p className="text-sm text-zinc-400 mt-1 mb-6">Powered by Awarizon · Effective Date: May 25, 2026 · Last updated: December 8, 2026</p>
 
             <P>
               Welcome to DUKA, a software-as-a-service (SaaS) platform powered by
@@ -238,15 +238,24 @@ export default function TermsPage() {
             </P>
 
             <H2 id="t5">5. Payments & Subscription</H2>
-            <P>Certain features of DUKA may require:</P>
+            <P>
+              Creating a store on DUKA is free, and DUKA does not charge setup
+              fees. Certain features of DUKA may require:
+            </P>
             <UL items={[
-              "One-time setup fees",
-              "Subscription payments",
-              "Optional service fees",
+              "Paid plan subscriptions (monthly or yearly) for more products, reels and paid features",
+              "One-time purchases of premium store themes",
+              "Transaction fees on online payments made through Duka Pay, as shown on the Pricing page (currently 1% per payment, plus the payment processor's standard fee)",
+              "Optional add-on services",
             ]} />
             <P>
-              Failure to maintain active subscription payments may result in
-              restricted access to platform features.
+              Current prices and fees are shown on the Pricing page and in the
+              vendor dashboard.
+            </P>
+            <P>
+              If a paid plan expires or is not renewed, the store moves to the
+              Free plan and paid features are restricted. Products and orders
+              already on the store are not deleted.
             </P>
             <P>
               All payments made to DUKA are non-refundable unless otherwise
@@ -259,8 +268,8 @@ export default function TermsPage() {
               referring vendors to the platform.
             </P>
             <P>
-              Referral rewards are only issued after successful vendor activation
-              and payment verification.
+              Referral rewards are only issued after the referred store pays for
+              its first plan and that payment is verified.
             </P>
             <P>DUKA reserves the right to:</P>
             <UL items={[

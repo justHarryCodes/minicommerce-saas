@@ -1,5 +1,6 @@
 import { verifySession } from './auth'
 import { queryOne, query } from './db'
+import { getOrSet } from './redis'
 import { clampDiscount, DEFAULT_YEARLY_DISCOUNT } from './plan-pricing'
 
 export interface AdminUser {
@@ -129,8 +130,16 @@ function toBool(raw: unknown, fallback: boolean): boolean {
   return raw === 'true'
 }
 
-// Fetch all platform settings, merging with defaults
+export const PLATFORM_SETTINGS_KEY = 'platform:settings'
+
+// Read on many requests (checkout, billing, cron) and changed only by an admin,
+// so cached in Redis; the settings route clears it on save.
 export async function getPlatformSettings(): Promise<PlatformSettings> {
+  return (await getOrSet(PLATFORM_SETTINGS_KEY, loadPlatformSettings, 300)) ?? loadPlatformSettings()
+}
+
+// Fetch all platform settings, merging with defaults
+async function loadPlatformSettings(): Promise<PlatformSettings> {
   const rows = await query<{ key: string; value: unknown }>(
     'SELECT key, value FROM platform_settings',
     []

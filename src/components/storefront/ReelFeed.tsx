@@ -80,9 +80,8 @@ export default function ReelFeed({
     }
   }, [storeSlug, cursor]);
 
-  // Mobile snap-scroll: track the active reel and prefetch the next page early.
+  // Snap-scroll (phones and computers): track the active reel and prefetch the next page early.
   useEffect(() => {
-    if (isDesktop) return;
     const container = mobileContainerRef.current;
     if (!container) return;
 
@@ -90,9 +89,7 @@ export default function ReelFeed({
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
-            const idx = mobileItemRefs.current.findIndex(
-              (el) => el === entry.target,
-            );
+            const idx = mobileItemRefs.current.findIndex((el) => el === entry.target);
             if (idx !== -1) {
               setActiveIndex(idx);
               if (idx >= reels.length - 3) loadMore();
@@ -107,104 +104,92 @@ export default function ReelFeed({
       if (el) observer.observe(el);
     });
     return () => observer.disconnect();
-  }, [reels.length, loadMore, isDesktop]);
+  }, [reels.length, loadMore]);
+
+  // Computers: arrow keys move between reels, like Instagram on the web
+  const go = useCallback((dir: 1 | -1) => {
+    const next = mobileItemRefs.current[activeIndex + dir];
+    next?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [activeIndex]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest("input, textarea, [role=dialog]")) return;
+      if (e.key === "ArrowDown" || e.key === "j") { e.preventDefault(); go(1); }
+      if (e.key === "ArrowUp" || e.key === "k") { e.preventDefault(); go(-1); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [go]);
 
   if (reels.length === 0) {
     return (
       <div className="flex h-[60vh] flex-col items-center justify-center px-6 text-center">
         <span className="mb-4 text-5xl">🎬</span>
         <p className="text-lg font-semibold text-white">No reels yet</p>
-        <p className="mt-1 text-sm text-zinc-400">
-          Check back soon for shoppable videos.
-        </p>
+        <p className="mt-1 text-sm text-zinc-400">Check back soon for shoppable videos.</p>
       </div>
     );
   }
 
-  // ── Desktop: portrait grid, click to activate ───────────────────────────
-  if (isDesktop) {
-    return (
-      <div className="min-h-screen px-6 py-10">
-        <div className="mx-auto max-w-5xl">
-          <h2 className="mb-6 text-xl font-black tracking-tight text-white">
-            Reels
-            <span className="ml-2 text-sm font-normal text-zinc-500">
-              {reels.length} video{reels.length !== 1 ? "s" : ""}
-            </span>
-          </h2>
-
-          <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">
-            {reels.map((reel, i) => (
-              <div
-                key={reel.id}
-                onClick={() => setActiveIndex(i)}
-                className={`relative aspect-[9/16] cursor-pointer overflow-hidden rounded-2xl transition-all duration-200 ${
-                  i === activeIndex
-                    ? "scale-[1.01] shadow-[0_0_30px_rgba(255,255,255,0.15)] ring-2 ring-white/60"
-                    : "opacity-80 hover:scale-[1.01] hover:opacity-100"
-                }`}
-              >
+  // Full-screen vertical snap scroll, windowed: only reels near the active
+  // one are mounted; the rest are empty placeholders of the same height so
+  // scrolling and snapping stay intact. On computers each reel is a centred
+  // 9:16 player (like Instagram on the web).
+  return (
+    <div className="relative">
+      <div
+        ref={mobileContainerRef}
+        className="h-[100dvh] snap-y snap-mandatory overflow-y-scroll [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {reels.map((reel, i) => (
+          <div
+            key={reel.id}
+            ref={(el) => {
+              mobileItemRefs.current[i] = el;
+            }}
+            className="relative flex h-[100dvh] snap-start snap-always items-center justify-center bg-black"
+          >
+            <div className={isDesktop ? "relative aspect-[9/16] h-[calc(100dvh-2rem)] overflow-hidden rounded-2xl shadow-2xl ring-1 ring-white/10" : "relative h-full w-full"}>
+              {Math.abs(i - activeIndex) <= MOBILE_WINDOW && (
                 <ReelCard
                   reel={reel}
                   shareBase={shareBase}
+                  storeSlug={storeSlug}
                   isActive={i === activeIndex}
                   preloadHint={preloadFor(i, activeIndex)}
                 />
-              </div>
-            ))}
-          </div>
-
-          {cursor && (
-            <div className="mt-8 flex justify-center">
-              <button
-                onClick={loadMore}
-                disabled={loading}
-                className="rounded-xl border border-zinc-700 px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-zinc-800 disabled:opacity-50"
-              >
-                {loading ? "Loading…" : "Load more reels"}
-              </button>
+              )}
             </div>
-          )}
-        </div>
+          </div>
+        ))}
+
+        {loading && (
+          <div className="flex h-16 snap-start items-center justify-center">
+            <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+          </div>
+        )}
+        {!cursor && (
+          <div className="flex h-16 snap-start items-center justify-center">
+            <p className="text-xs text-white/50">You&apos;ve seen all reels</p>
+          </div>
+        )}
       </div>
-    );
-  }
 
-  // ── Mobile: full-screen vertical snap scroll, windowed ──────────────────
-  // Only reels near the active one are mounted; the rest are empty
-  // placeholders of the same height so scroll position and snapping stay intact.
-  return (
-    <div
-      ref={mobileContainerRef}
-      className="h-[100dvh] snap-y snap-mandatory overflow-y-scroll [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-    >
-      {reels.map((reel, i) => (
-        <div
-          key={reel.id}
-          ref={(el) => {
-            mobileItemRefs.current[i] = el;
-          }}
-          className="relative h-[100dvh] snap-start snap-always bg-black"
-        >
-          {Math.abs(i - activeIndex) <= MOBILE_WINDOW && (
-            <ReelCard
-              reel={reel}
-              shareBase={shareBase}
-              isActive={i === activeIndex}
-              preloadHint={preloadFor(i, activeIndex)}
-            />
-          )}
-        </div>
-      ))}
-
-      {loading && (
-        <div className="flex h-16 snap-start items-center justify-center">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-        </div>
-      )}
-      {!cursor && (
-        <div className="flex h-16 snap-start items-center justify-center">
-          <p className="text-xs text-white/50">You&apos;ve seen all reels</p>
+      {/* Computers: up / down buttons beside the player */}
+      {isDesktop && (
+        <div className="pointer-events-none fixed right-8 top-1/2 z-30 flex -translate-y-1/2 flex-col gap-3">
+          {([[-1, "Previous reel", "M18 15l-6-6-6 6"], [1, "Next reel", "M6 9l6 6 6-6"]] as const).map(([d, label, path]) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => go(d)}
+              disabled={d === -1 ? activeIndex === 0 : activeIndex >= reels.length - 1}
+              aria-label={label}
+              className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition hover:bg-white/20 disabled:opacity-30"
+            >
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={path} /></svg>
+            </button>
+          ))}
         </div>
       )}
     </div>

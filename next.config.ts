@@ -43,6 +43,9 @@ const nextConfig: NextConfig = {
   // two servers never write to the same .next at once. Default stays .next.
   distDir: process.env.NEXT_DIST_DIR || ".next",
 
+  // Loaded from node_modules at run time, not bundled: ffmpeg-static finds its
+  // binary next to itself, and bullmq ships Lua scripts it reads from disk.
+  serverExternalPackages: ["ffmpeg-static", "bullmq", "@aws-sdk/client-s3"],
   experimental: {
     serverActions: {
       allowedOrigins: [

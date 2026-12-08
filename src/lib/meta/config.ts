@@ -80,6 +80,10 @@ export function embeddedSignupConfigId(): string {
 export function embeddedSignupFeatureType(): string {
   const set = env("META_ES_FEATURE_TYPE");
   if (set) return set;
+  // The flow belongs to one configuration: only borrow the hosted link's flow
+  // when the popup uses that same configuration. Pairing a different
+  // META_ES_CONFIG_ID with this flow makes Meta show "Sorry, something went wrong".
+  if (hostedParam("config_id") !== embeddedSignupConfigId()) return "";
   try {
     const t = JSON.parse(hostedParam("extras") || "{}")?.featureType;
     return typeof t === "string" ? t : "";

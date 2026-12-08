@@ -47,6 +47,9 @@ const RESERVED_SLUGS = new Set([
   // dukanigeria.com/grant: the Vendor Grant & Support Fund
   "grant",
   "grants",
+  // dukanigeria.com/themes: the public theme gallery
+  "themes",
+  "theme",
 ]);
 
 const FIELD_LABELS: Record<string, string> = {

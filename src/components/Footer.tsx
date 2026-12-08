@@ -12,6 +12,7 @@ const columns: { title: string; links: FooterLink[] }[] = [
     links: [
       { href: "/#tools", label: "Features" },
       { href: "/pricing", label: "Pricing" },
+      { href: "/themes", label: "Themes" },
       { href: "/discover", label: "Marketplace" },
       { href: "/affiliate", label: "Affiliates" },
     ],
@@ -45,7 +46,7 @@ const columns: { title: string; links: FooterLink[] }[] = [
 ];
 
 const TRUST: { icon: LucideIcon; social?: SocialName; title: string; text: string }[] = [
-  { icon: ShieldCheck, title: "Secure payments", text: "Card, transfer and USSD via Paystack" },
+  { icon: ShieldCheck, title: "Secure payments", text: "Card, transfer and USSD with Duka Pay" },
   { icon: Truck, title: "Delivery your way", text: "Zones, pickup and pay on delivery" },
   { icon: MessageCircle, social: "whatsapp", title: "Sell on WhatsApp", text: "Share links that turn chats into orders" },
 ];
@@ -88,7 +89,7 @@ export default function Footer() {
               by Awarizon
             </p>
             <p className="mt-5 text-[15px] leading-relaxed" style={{ color: "var(--text-secondary)" }}>
-              Everything a Nigerian business needs to sell online: your own store, secure payments, delivery and WhatsApp selling, in one place.
+              Stop selling in DMs. Duka Nigeria gives your business its own online store, with payments, delivery and WhatsApp selling built in.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <Link href="/auth/signup" className="inline-flex h-11 items-center gap-2 rounded-xl bg-amber-400 px-5 text-sm font-bold text-black transition hover:bg-amber-500">
@@ -148,7 +149,7 @@ export default function Footer() {
         {/* Bottom bar */}
         <div className="mt-10 flex flex-col-reverse items-center justify-between gap-4 border-t pt-6 sm:flex-row" style={{ borderColor: "var(--border)" }}>
           <p className="text-center text-[13px] sm:text-left" style={{ color: "var(--text-muted)" }}>
-            © {year} Duka by Awarizon. All rights reserved. ·{" "}
+            © {year} Duka Nigeria, a product of Awarizon. All rights reserved. ·{" "}
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               Made in Nigeria
               {/* Drawn flag: Windows doesn't show flag emoji */}

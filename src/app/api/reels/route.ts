@@ -4,6 +4,7 @@ import { z } from "zod";
 import { verifySession } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db";
 import { safeRedis, reelKey, cacheDel } from "@/lib/redis";
+import { enqueue } from "@/lib/queue";
 import { requireFeature, getEffectivePlan } from "@/lib/plan";
 import type { Reel } from "@/types";
 import { verifyReelUpload } from "@/lib/reel-media";
@@ -167,6 +168,8 @@ export async function POST(req: NextRequest) {
 
   // Bust store feed cache
   await cacheDel(reelKey.storeFeed(store.id));
+  // Compress to ~5-10 MB (max 720p) and back up to R2, in the background
+  await enqueue("media.reel", { reelId: reel.id, storeId: store.id }, { jobId: `reel-${reel.id}` });
 
   return NextResponse.json({ id: reel.id }, { status: 201 });
 }

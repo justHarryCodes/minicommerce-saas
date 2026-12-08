@@ -10,6 +10,7 @@
 // <store> is the store's own address (subdomain or custom domain); the
 // Cloudflare Worker maps it to /store/<slug>/..., where these routes live.
 
+import { THEMES } from "@/lib/themes/catalog";
 import { query } from "@/lib/db";
 import { blogEnabled } from "@/lib/store-pages";
 import { appUrl, storeCanonicalBase } from "@/lib/seo";
@@ -71,11 +72,15 @@ export const TEXT_HEADERS = {
 
 /* ───────────────────────────── Platform ──────────────────────────── */
 
-const PLATFORM_PATHS = ["/", "/pricing", "/discover", "/resources", "/blog", "/grant", "/affiliate", "/terms", "/data-deletion"];
+const PLATFORM_PATHS = ["/", "/pricing", "/themes", "/discover", "/resources", "/blog", "/grant", "/affiliate", "/terms", "/data-deletion"];
 
 export function platformSitemapUrls(): SitemapUrl[] {
   const base = appUrl();
-  return PLATFORM_PATHS.map((p) => ({ loc: p === "/" ? `${base}/` : `${base}${p}` }));
+  return [
+    ...PLATFORM_PATHS.map((p) => ({ loc: p === "/" ? `${base}/` : `${base}${p}` })),
+    // Every theme's public preview page
+    ...THEMES.map((t) => ({ loc: `${base}/themes/${t.id}` })),
+  ];
 }
 
 export function platformRobots(): string {

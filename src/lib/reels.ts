@@ -1,5 +1,5 @@
 import { query } from "@/lib/db";
-import { getOrSet, reelKey } from "@/lib/redis";
+import { getOrSet, reelKey, TTL } from "@/lib/redis";
 import type { Reel } from "@/types";
 
 const DISCOVER_TTL = 900; // 15 minutes — reels don't change frequently
@@ -95,4 +95,36 @@ export function dedupeReelsByStore(reels: Reel[], limit = 20): Reel[] {
     if (result.length >= limit) break;
   }
   return result;
+}
+
+/**
+ * A store's latest reels with their tagged products (the storefront's
+ * full-screen reel feed). Cached; cleared when the store adds or edits a reel.
+ */
+export async function storeReelFeed(storeId: string): Promise<Reel[]> {
+  return (
+    (await getOrSet<Reel[]>(
+      reelKey.storeFeed(storeId),
+      () =>
+        query<Reel>(
+          `SELECT r.*,
+             COALESCE(
+               json_agg(
+                 json_build_object('product_id',p.id,'name',p.name,'price',p.price,
+                   'image_url',p.image_url,'slug',p.slug,'stock_quantity',p.stock_quantity,'has_sizes',p.has_sizes)
+                 ORDER BY rp.sort_order
+               ) FILTER (WHERE p.id IS NOT NULL AND p.is_active), '[]'
+             ) AS products
+           FROM reels r
+           LEFT JOIN reel_products rp ON rp.reel_id = r.id
+           LEFT JOIN products p ON p.id = rp.product_id
+           WHERE r.store_id = $1 AND r.is_active = true
+           GROUP BY r.id
+           ORDER BY r.created_at DESC
+           LIMIT 10`,
+          [storeId],
+        ),
+      TTL.REEL_FEED,
+    )) ?? []
+  );
 }

@@ -23,6 +23,7 @@ const QUICK = [
   { label: "New campaign", href: "/admin/campaigns/new", keywords: "email push announcement" },
   { label: "Chase unfinished sign-ups", href: "/admin/leads?tab=unfinished", keywords: "leads setup" },
   { label: "Upgrade prospects", href: "/admin/leads?tab=upgrade", keywords: "leads pro business" },
+  { label: "Website visitor leads", href: "/admin/leads/visitors", keywords: "leads visitors welcome questions whatsapp" },
   { label: "Confirm bank transfers", href: "/admin/transfers", keywords: "payments" },
 ];
 

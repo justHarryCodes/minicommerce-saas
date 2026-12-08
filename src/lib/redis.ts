@@ -178,6 +178,11 @@ export function l1Delete(key: string): void {
   l1.delete(key)
 }
 
+/** Drop every in-process entry whose key starts with `prefix` (pair with cacheDelPattern). */
+export function l1DeletePrefix(prefix: string): void {
+  for (const k of l1.keys()) if (k.startsWith(prefix)) l1.delete(k)
+}
+
 export async function getOrSet<T>(
   key: string,
   fetcher: () => Promise<T | null>,
