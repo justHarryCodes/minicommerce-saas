@@ -10,6 +10,7 @@ import { readFile } from "fs/promises";
 import { join } from "path";
 import { ImageResponse } from "next/og";
 import { cl } from "@/lib/cloudinary";
+import { isMediaImage, mediaJpeg } from "@/lib/media";
 
 export const CARD = { width: 1200, height: 630 } as const;
 
@@ -41,6 +42,7 @@ function fonts() {
 /** A photo Satori can draw (JPEG/PNG), cropped to size. Null if it can't be used. */
 export function cardPhoto(url: string | null | undefined, w: number, h: number): string | null {
   if (!url) return null;
+  if (isMediaImage(url)) return mediaJpeg(url);
   if (url.includes("res.cloudinary.com")) {
     const [path, qs] = cl(url, `c_fill,g_auto,w_${w},h_${h},q_auto:good`).split("?");
     const cut = path.lastIndexOf("/") + 1;
@@ -145,7 +147,9 @@ export function inkOn(hex: string): string {
 
 /** The photo whole (fitted) plus a blurred, brand-tinted cover of it for the background. */
 async function photoLayers(url: string | null | undefined, accent: string, w: number, h: number): Promise<{ fg: string; bg: string; fw: number; fh: number } | null> {
-  const src = url?.includes("res.cloudinary.com")
+  const src = url && isMediaImage(url)
+    ? mediaJpeg(url)
+    : url?.includes("res.cloudinary.com")
     ? cardPhoto(url, 1200, 1200)?.replace(/c_fill,g_auto,w_1200,h_1200/, "c_limit,w_1200,h_1200") ?? null
     : url && /^https:\/\//.test(url) ? url : null;
   if (!src) return null;

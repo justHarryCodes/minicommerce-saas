@@ -131,3 +131,26 @@ export async function compressVideo(input: Buffer, durationSeconds: number): Pro
     await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
   }
 }
+
+/** A poster frame for a video (JPEG, longest side up to 1280 px), taken about a second in. */
+export async function videoPoster(input: Buffer): Promise<Buffer | null> {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "duka-poster-"));
+  const src = path.join(dir, "in");
+  const out = path.join(dir, "poster.jpg");
+  try {
+    await fs.writeFile(src, input);
+    await run(
+      ffmpegPath(),
+      ["-y", "-ss", "1", "-i", src, "-frames:v", "1", "-vf", "scale='if(gt(iw,ih),min(1280,iw),-2)':'if(gt(iw,ih),-2,min(1280,ih))'", "-q:v", "3", out],
+      60_000,
+    ).catch(() =>
+      // Clips shorter than a second: take the first frame
+      run(ffmpegPath(), ["-y", "-i", src, "-frames:v", "1", "-q:v", "3", out], 60_000),
+    );
+    return await fs.readFile(out);
+  } catch {
+    return null;
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}

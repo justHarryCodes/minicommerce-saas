@@ -264,6 +264,20 @@ function OnboardingPage() {
     set("slug", slug.toLowerCase().replace(/[^a-z0-9-]/g, ""));
   };
 
+  // The business name typed on sign up (auth/AuthShell STORE_NAME_KEY):
+  // fill it in so the visitor doesn't type it twice
+  useEffect(() => {
+    try {
+      const picked = localStorage.getItem("duka-store-name-pick");
+      if (picked && picked.trim().length >= 2) {
+        setForm((f) => (f.name ? f : { ...f, name: picked.trim().slice(0, 60), slug: slugify(picked).slice(0, 40) }));
+        localStorage.removeItem("duka-store-name-pick");
+      }
+    } catch {
+      /* storage blocked: the visitor types it here */
+    }
+  }, []);
+
   // Debounced availability check; stale responses are ignored.
   useEffect(() => {
     const slug = form.slug;

@@ -18,6 +18,7 @@ const CSP_REPORT_ONLY = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https://res.cloudinary.com https://firebasestorage.googleapis.com https://storage.googleapis.com https://*.dukanigeria.com https://*.awarizonmall.com",
+  "media-src 'self' blob: https://media.dukanigeria.com https://res.cloudinary.com",
   "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com",
   "frame-src https://accounts.google.com",
   "object-src 'none'",
@@ -66,6 +67,8 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "res.cloudinary.com" },
+      // Duka media on Cloudflare R2 (lib/media.ts)
+      { protocol: "https", hostname: "media.dukanigeria.com" },
       { protocol: "https", hostname: "firebasestorage.googleapis.com" },
       { protocol: "https", hostname: "storage.googleapis.com" },
       // dukanigeria.com subdomains (storefronts)

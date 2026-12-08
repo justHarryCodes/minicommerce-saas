@@ -30,8 +30,10 @@ export const HANDLERS: { [N in JobName]: (data: JobData[N]) => Promise<unknown> 
   },
 
   /**
-   * A new reel: compress it to about 5-10 MB (max 720p), swap the smaller
-   * file in on Cloudinary, delete the big original there, and keep a copy in R2.
+   * A new reel: compress it to about 5-10 MB (max 720p). With R2 as primary
+   * storage the small file and a poster go to R2 and the reel points there
+   * (the Cloudinary upload is kept as a fallback). Otherwise: swap the smaller
+   * file in on Cloudinary, delete the big original there, and back it up to R2.
    */
   async "media.reel"({ reelId, storeId }) {
     const { queryOne, query } = await import("@/lib/db");
@@ -42,6 +44,22 @@ export const HANDLERS: { [N in JobName]: (data: JobData[N]) => Promise<unknown> 
     if (!reel) return { skipped: "reel gone" };
 
     const original = await download(reel.video_url, MAX_VIDEO_DOWNLOAD);
+
+    // Primary storage on R2: compressed video + poster there, Cloudinary copy kept as a fallback
+    const { mediaStoreReady, storeVideo } = await import("@/lib/media-store");
+    if (mediaStoreReady()) {
+      const stored = await storeVideo(original, reel.duration_seconds ?? null, { id: `reel-${reelId}` });
+      await query("UPDATE reels SET video_url = $3, thumbnail_url = COALESCE($4, thumbnail_url), updated_at = NOW() WHERE id = $1 AND store_id = $2", [
+        reelId,
+        storeId,
+        stored.url,
+        stored.posterUrl,
+      ]);
+      const { cacheDel, reelKey } = await import("@/lib/redis");
+      await Promise.all([cacheDel(reelKey.storeFeed(storeId)), cacheDel(reelKey.trending())]);
+      return { before: original.length, after: stored.bytes, compressed: stored.compressed, r2: stored.url };
+    }
+
     const { compressVideo } = await import("@/lib/media-compress");
     const smaller = await compressVideo(original, reel.duration_seconds ?? 60);
     let publicId = reel.cloudinary_public_id;

@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:migrate": "node scripts/run-migrations.mjs",
-    "worker": "tsx --tsconfig tsconfig.json worker/index.ts"
+    "worker": "tsx --tsconfig tsconfig.json worker/index.ts",
+    "media:migrate": "tsx --tsconfig tsconfig.json scripts/migrate-media.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1186.0",

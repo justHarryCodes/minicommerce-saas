@@ -12,6 +12,7 @@
 
 import { query, queryOne } from "@/lib/db";
 import { cl } from "@/lib/cloudinary";
+import { isMediaImage, mediaJpeg } from "@/lib/media";
 import { metaText, storeCanonicalBase } from "@/lib/seo";
 import { receiptUrl } from "@/lib/notify/order-messages";
 import { createCartLink, priceLines, type ChatCartLine } from "./cart-links";
@@ -65,6 +66,7 @@ const GREETING = /^(hi+|hello|hey|hiya|good\s*(morning|afternoon|evening|day)|st
 /** WhatsApp only shows JPEG/PNG images: Cloudinary converts on the fly. */
 export function waImage(url: string | null | undefined): string | null {
   if (!url) return null;
+  if (isMediaImage(url)) return mediaJpeg(url);
   if (url.includes("res.cloudinary.com")) {
     const [path, qs] = cl(url, "q_auto:good,c_limit,w_1200").split("?");
     const cut = path.lastIndexOf("/") + 1;

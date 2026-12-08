@@ -4,7 +4,10 @@
 //
 // Same pattern already used in /api/discover/reels/route.ts for video.
 
+import { isMediaImage, mediaVariant, widthFromTransform } from "./media";
+
 function insertTransform(url: string | null, transform: string): string | null {
+  if (url && isMediaImage(url)) return mediaVariant(url, widthFromTransform(transform));
   if (!url || !url.includes("res.cloudinary.com")) return url;
   return url.replace("/upload/", `/upload/${transform}/`);
 }

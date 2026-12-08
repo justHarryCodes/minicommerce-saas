@@ -14,6 +14,8 @@
 // Browser-safe (no server imports): the builders' live previews use the same
 // parser as the emails, so what admins and vendors see is what gets sent.
 
+import { isMediaImage, mediaJpeg } from "./media";
+
 export type Block =
   | { kind: "para"; text: string }
   | { kind: "steps"; items: string[] }
@@ -28,7 +30,7 @@ const EMOJI_START = /^((?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2})(?
 
 /** Picture links we allow in messages: Duka's own image host and site. */
 export function allowedImage(url: string): boolean {
-  return /^https:\/\/(res\.cloudinary\.com|(www\.)?dukanigeria\.com)\//i.test(url.trim());
+  return /^https:\/\/(res\.cloudinary\.com|((www|media)\.)?dukanigeria\.com)\//i.test(url.trim());
 }
 
 function splitEmoji(s: string): { icon: string | null; text: string } {
@@ -208,6 +210,7 @@ ${t.text ? `<div style="margin-top:3px;font-size:12px;color:#52525b;line-height:
 
 /** A Cloudinary picture sized and compressed for email (JPEG: every client reads it). */
 export function emailImage(url: string, w = 1008, h?: number): string {
+  if (isMediaImage(url)) return mediaJpeg(url);
   if (!/res\.cloudinary\.com\/.+\/image\/upload\//.test(url)) return url;
   const t = h ? `c_fill,g_auto,w_${w},h_${h},q_auto:good,f_jpg` : `c_limit,w_${w},q_auto:good,f_jpg`;
   return url.replace(/\/image\/upload\/(v\d+\/)?/, (_m, v: string | undefined) => `/image/upload/${t}/${v ?? ""}`);

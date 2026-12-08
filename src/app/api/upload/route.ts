@@ -2,14 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifySession } from "@/lib/auth";
 import cloudinary from "@/lib/cloudinary-server";
 import { compressImage } from "@/lib/media-compress";
+import { mediaStoreReady, storeImage } from "@/lib/media-store";
 import { enqueue } from "@/lib/queue";
 
 const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 MB in (phone cameras); ~150 KB out
 
-// Product photos, logos and banners (website and vendor app). The photo is
-// compressed here first (WebP, ~150 KB, no visible loss; lib/media-compress),
-// so Cloudinary stores and serves the small file, then a copy is queued for
-// the R2 backup.
+// Product photos, logos and banners (website and vendor app). With
+// MEDIA_STORAGE=r2 the photo is compressed and saved to Cloudflare R2 in
+// ready-made sizes (lib/media-store) and served from media.dukanigeria.com.
+// Otherwise (or if that fails) it's compressed here and stored on Cloudinary,
+// with a copy queued for the R2 backup, as before.
 export async function POST(req: NextRequest) {
   try {
     const user = await verifySession();
@@ -28,6 +30,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "File too large (max 15 MB)" }, { status: 400 });
 
     let buffer: Buffer = Buffer.from(await file.arrayBuffer());
+
+    // Primary storage: Cloudflare R2 with ready-made sizes (lib/media-store).
+    // Anything sharp can't read (HEIC on some servers, animated GIF) falls
+    // through to Cloudinary, which converts it.
+    if (mediaStoreReady()) {
+      try {
+        const stored = await storeImage(buffer);
+        return NextResponse.json({ url: stored.url, publicId: stored.id, bytes: stored.bytes }, { headers: { "Cache-Control": "no-store" } });
+      } catch (e) {
+        console.warn("[upload] R2 store failed, using Cloudinary:", e instanceof Error ? e.message : e);
+      }
+    }
+
     let compressed = false;
     if (!isSvg) {
       try {

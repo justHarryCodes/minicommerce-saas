@@ -17,6 +17,7 @@ export default function DukaLogo({
   size = 32,
   wordmark = true,
   className = "",
+  light = false,
 }: {
   /** Where the logo links; null for no link */
   href?: string | null;
@@ -24,13 +25,15 @@ export default function DukaLogo({
   size?: number;
   wordmark?: boolean;
   className?: string;
+  /** White wordmark, for dark backgrounds and photos */
+  light?: boolean;
 }) {
   const content = (
     <>
       {/* logo-mark.png is logo.png cropped to the mark (163x256), so `size` is the mark's real height */}
       <Image src="/logo-mark.png" alt={wordmark ? "" : "Duka"} width={Math.round(size * 0.64)} height={size} style={{ height: size, width: "auto" }} className="object-contain" priority />
       {wordmark && (
-        <span className={`${wordmarkFont.className} leading-none tracking-[0.04em] text-zinc-900 dark:text-white`} style={{ fontSize: Math.round(size * 0.78) }}>
+        <span className={`${wordmarkFont.className} leading-none tracking-[0.04em] ${light ? "text-white" : "text-zinc-900 dark:text-white"}`} style={{ fontSize: Math.round(size * 0.78) }}>
           DUKA
         </span>
       )}

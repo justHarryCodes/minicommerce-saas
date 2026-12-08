@@ -8,8 +8,11 @@
  * The resulting URL is a distinct CDN entry that Cloudinary caches forever
  * and serves with Cache-Control: public, max-age=31536000, immutable.
  *
- * Non-Cloudinary URLs (Firebase, external) are returned untouched.
+ * Our own R2 photos (lib/media.ts) map to their closest ready-made size.
+ * Other URLs (Firebase, external) are returned untouched.
  */
+
+import { isMediaImage, mediaJpeg, mediaVariant, widthFromTransform } from './media';
 
 const CLOUDINARY_ORIGIN = 'res.cloudinary.com';
 
@@ -23,6 +26,8 @@ export function cl(
   transforms: string,
 ): string {
   if (!rawUrl) return '';
+  // Our own R2 photos: the ready-made size closest to the width asked for
+  if (isMediaImage(rawUrl)) return /(^|,)f_jpg(,|$)/.test(transforms) ? mediaJpeg(rawUrl) : mediaVariant(rawUrl, widthFromTransform(transforms));
   if (!rawUrl.includes(CLOUDINARY_ORIGIN)) return rawUrl;
 
   if (VERSION_RE.test(rawUrl)) {
@@ -69,6 +74,7 @@ const WEB_SAFE_EXT = /\.(jpe?g|png|webp|gif)$/i;
  */
 export function clCrawler(url: string | null | undefined): string {
   if (!url) return '';
+  if (isMediaImage(url)) return mediaJpeg(url);
   if (!url.includes(CLOUDINARY_ORIGIN)) return url;
   const t = cl(url, 'q_auto:good,c_limit,w_1600');
   const [path, query = ''] = t.split('?');
