@@ -59,15 +59,48 @@ export async function discoverAccount(token: string): Promise<{ wabaId: string; 
   return null;
 }
 
+export interface NumberState {
+  status?: string; // CONNECTED once it's live on WhatsApp
+  platform_type?: string; // CLOUD_API once registered, NOT_APPLICABLE before
+  is_on_biz_app?: boolean; // shared with the WhatsApp Business app (coexistence)
+}
+
+/** What Meta says about the number, or null if it couldn't be read. */
+export async function numberState(phoneNumberId: string, token: string): Promise<NumberState | null> {
+  const r = await graph<NumberState>(phoneNumberId, { token, query: { fields: "status,platform_type" } });
+  if (!r.ok) return null;
+  // Asked separately: an older Graph version may not know this field
+  const biz = await graph<NumberState>(phoneNumberId, { token, query: { fields: "is_on_biz_app" } });
+  return { ...r.data, is_on_biz_app: biz.ok ? biz.data.is_on_biz_app : undefined };
+}
+
+/**
+ * Live = shoppers can message it. A number that was never registered shows
+ * as "not on WhatsApp" on wa.me links. null = unknown.
+ */
+export function isLive(n: NumberState | null): boolean | null {
+  if (!n) return null;
+  if (n.is_on_biz_app) return true;
+  return n.platform_type === "CLOUD_API" && n.status === "CONNECTED";
+}
+
+/**
+ * Register the number unless it's already live. Decided per number: the
+ * Business-app signup also lets vendors pick a fresh number, which still
+ * needs registering. Only when Meta can't be asked does the flow decide.
+ */
+export async function ensureRegistered(phoneNumberId: string, token: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const live = isLive(await numberState(phoneNumberId, token));
+  if (live === true || (live === null && isBusinessAppOnboarding())) return { ok: true };
+  const reg = await graph(`${phoneNumberId}/register`, { token, body: { messaging_product: "whatsapp", pin: String(randomInt(100000, 999999)) } });
+  return reg.ok ? { ok: true } : { ok: false, error: reg.error };
+}
+
 /** Link the account to our webhook, register the number, save it encrypted. */
 export async function onboard(storeId: string, token: string, ids: { wabaId: string; phoneNumberId: string; businessId?: string | null }): Promise<{ ok: true } | { ok: false; error: string }> {
   const sub = await graph(`${ids.wabaId}/subscribed_apps`, { token, method: "POST" });
   if (!sub.ok) return { ok: false, error: `Couldn't link your WhatsApp account: ${sub.error}` };
-  // Numbers coming from the WhatsApp Business app are already registered
-  // (registering them again fails); new numbers need it to send messages.
-  const reg = isBusinessAppOnboarding()
-    ? ({ ok: true } as const)
-    : await graph(`${ids.phoneNumberId}/register`, { token, body: { messaging_product: "whatsapp", pin: String(randomInt(100000, 999999)) } });
+  const reg = await ensureRegistered(ids.phoneNumberId, token);
   const d = await phoneDetails(ids.phoneNumberId, token);
   await saveConnection(storeId, {
     phoneNumberId: ids.phoneNumberId,

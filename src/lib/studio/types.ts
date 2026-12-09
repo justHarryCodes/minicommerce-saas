@@ -1,0 +1,180 @@
+// Duka Studio: the data model for posters, flyers and short animations.
+//
+// A Design is a list of Scenes. A single-scene design is a poster; several
+// scenes play one after another as an animation (60 seconds at most) or
+// export as a carousel of images. Every element has an optional Motion: how
+// it enters, when, and an idle loop once it's in. The same renderer draws
+// the live preview, PNG exports and every MP4 frame, so they always match.
+
+export type Easing = "smooth" | "bouncy" | "snappy";
+export type Enter = "none" | "fade" | "rise" | "drop" | "left" | "right" | "pop" | "zoom" | "type" | "wipe";
+export type Loop = "none" | "float" | "pulse" | "spin" | "sway";
+
+export interface Motion {
+  enter?: Enter;
+  /** Seconds after the scene starts */
+  at?: number;
+  /** Entrance length in seconds */
+  dur?: number;
+  loop?: Loop;
+}
+
+/** A flat colour or a linear gradient (angle in degrees, 0 = left→right) */
+export type Paint = string | { from: string; to: string; angle: number };
+
+interface Base {
+  opacity?: number;
+  /** Degrees */
+  rotate?: number;
+  motion?: Motion;
+}
+
+export interface RectEl extends Base {
+  type: "rect";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  fill: Paint;
+  radius?: number;
+  stroke?: string;
+  strokeWidth?: number;
+  shadow?: boolean;
+}
+
+export interface CircleEl extends Base {
+  type: "circle";
+  cx: number;
+  cy: number;
+  r: number;
+  fill: Paint | null;
+  stroke?: string;
+  strokeWidth?: number;
+  dash?: number;
+}
+
+export interface TextEl extends Base {
+  type: "text";
+  x: number;
+  y: number;
+  w: number;
+  /** Words wrapped in *stars* are drawn in `accent` */
+  text: string;
+  size: number;
+  font: "display" | "body";
+  weight: 500 | 600 | 700 | 800;
+  color: string;
+  accent?: string;
+  align?: "left" | "center" | "right";
+  lineHeight?: number;
+  maxLines?: number;
+  upper?: boolean;
+  /** Letter spacing in px */
+  tracking?: number;
+}
+
+export interface ImageEl extends Base {
+  type: "image";
+  src: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  radius?: number;
+  /** Fully round top corners (an arch) */
+  arch?: boolean;
+  ring?: { color: string; width: number };
+  shadow?: boolean;
+}
+
+export interface LogoEl extends Base {
+  type: "logo";
+  x: number;
+  y: number;
+  /** Height of the mark; the DUKA wordmark scales with it */
+  h: number;
+  light: boolean;
+  align?: "left" | "center";
+}
+
+export interface QrEl extends Base {
+  type: "qr";
+  data: string;
+  x: number;
+  y: number;
+  size: number;
+  dark: string;
+  light: string;
+}
+
+/** A call-to-action button */
+export interface PillEl extends Base {
+  type: "pill";
+  x: number;
+  y: number;
+  text: string;
+  size: number;
+  bg: string;
+  color: string;
+  align?: "left" | "center";
+  arrow?: boolean;
+}
+
+/** A round sticker: "FREE", "NEW", a date */
+export interface BadgeEl extends Base {
+  type: "badge";
+  cx: number;
+  cy: number;
+  r: number;
+  text: string;
+  sub?: string;
+  bg: string;
+  color: string;
+}
+
+/** Falling confetti inside an area (animated; frozen in posters) */
+export interface ConfettiEl extends Base {
+  type: "confetti";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  count: number;
+  colors: string[];
+  seed: number;
+}
+
+export type El = RectEl | CircleEl | TextEl | ImageEl | LogoEl | QrEl | PillEl | BadgeEl | ConfettiEl;
+
+export interface Background {
+  color: string;
+  /** Second colour: a gradient from `color` to `to` */
+  to?: string;
+  angle?: number;
+  photo?: string;
+  /** 0–1: how much `color` covers the photo */
+  overlay?: number;
+  /** Soft glowing blobs that drift slowly */
+  glow?: string[];
+}
+
+export interface Scene {
+  duration: number;
+  bg: Background;
+  elements: El[];
+  /** How this scene hands over to the next */
+  transition?: "fade" | "slide" | "cut";
+}
+
+export interface Design {
+  width: number;
+  height: number;
+  scenes: Scene[];
+  easing: Easing;
+}
+
+export const MAX_SECONDS = 60;
+export const TRANSITION = 0.5;
+export const FPS = 30;
+
+export const totalDuration = (d: Design) => d.scenes.reduce((s, x) => s + x.duration, 0);

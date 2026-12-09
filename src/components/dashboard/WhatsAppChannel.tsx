@@ -40,6 +40,8 @@ interface Status {
     catalog_synced_at: string | null;
     catalog_error: string | null;
     catalog_items: number;
+    /** Can shoppers reach the number? false = not registered yet; null = couldn't tell */
+    live?: boolean | null;
   } | null;
   stats: { chats: number; carts: number; orders: number } | null;
 }
@@ -418,15 +420,16 @@ export default function WhatsAppChannel() {
     ? `https://wa.me/${digits}?text=${encodeURIComponent("Hi")}`
     : null;
   const paused = c.status === "paused";
+  const notLive = c.live === false;
 
   return (
     <div className={card}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         {title}
         <span
-          className={`rounded-full px-2.5 py-1 text-xs font-bold ${paused ? "bg-surface-100 text-surface-600 dark:bg-surface-800 dark:text-surface-300" : "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"}`}
+          className={`rounded-full px-2.5 py-1 text-xs font-bold ${notLive ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300" : paused ? "bg-surface-100 text-surface-600 dark:bg-surface-800 dark:text-surface-300" : "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"}`}
         >
-          {paused ? "Paused" : "Live"}
+          {notLive ? "Not live yet" : paused ? "Paused" : "Live"}
         </span>
       </div>
 
@@ -444,6 +447,29 @@ export default function WhatsAppChannel() {
           </p>
         )}
       </div>
+
+      {notLive && (
+        <div className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+          <p className="flex gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            This number isn&apos;t live on WhatsApp yet, so shoppers who tap your
+            WhatsApp link see &quot;number is not on WhatsApp&quot;. Finish setup to
+            switch it on.
+          </p>
+          <button
+            type="button"
+            disabled={!!busy}
+            onClick={async () => {
+              if (await call("POST", { action: "register" }, "register"))
+                toast.success("Done. Send your number a 'Hi' to check it.");
+            }}
+            className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 font-bold text-white disabled:opacity-60"
+          >
+            {busy === "register" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Finish setup
+          </button>
+        </div>
+      )}
 
       {c.last_error && (
         <p className="mt-3 flex gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
