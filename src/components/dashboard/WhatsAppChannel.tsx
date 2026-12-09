@@ -91,6 +91,7 @@ const FEATURES = [
 export default function WhatsAppChannel() {
   const [s, setS] = useState<Status | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [pin, setPin] = useState("");
   const signup = useRef<{
     wabaId?: string;
     phoneNumberId?: string;
@@ -456,12 +457,28 @@ export default function WhatsAppChannel() {
             WhatsApp link see &quot;number is not on WhatsApp&quot;. Finish setup to
             switch it on.
           </p>
+          <label className="mt-3 block">
+            <span className="font-semibold">
+              Two-step verification PIN (only if you set one for this number)
+            </span>
+            <input
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="6 digits"
+              className="mt-1 block w-32 rounded-lg border border-amber-300 bg-white px-2 py-1.5 text-sm tracking-widest text-surface-900 dark:border-amber-800 dark:bg-surface-900 dark:text-white"
+            />
+          </label>
           <button
             type="button"
-            disabled={!!busy}
+            disabled={!!busy || (pin.length > 0 && pin.length < 6)}
             onClick={async () => {
-              if (await call("POST", { action: "register" }, "register"))
+              const body = { action: "register", ...(pin.length === 6 ? { pin } : {}) };
+              if (await call("POST", body, "register")) {
+                setPin("");
                 toast.success("Done. Send your number a 'Hi' to check it.");
+              }
             }}
             className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 font-bold text-white disabled:opacity-60"
           >

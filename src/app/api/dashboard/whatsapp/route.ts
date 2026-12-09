@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 //   GET     status (what this deployment supports, the store's connection, stats)
 //   POST    { action: "embedded_signup", code, wabaId, phoneNumberId }  vendor's own number
 //           { action: "test_number" }   Meta's test number (Duka admins only, for trying it out)
-//           { action: "register" }      finish registering a connected number that isn't live yet
+//           { action: "register", pin? } finish registering a connected number that isn't live yet
 //   PATCH   { status: "active" | "paused" }
 //   DELETE  disconnect
 
@@ -103,7 +103,7 @@ const PostSchema = z.discriminatedUnion("action", [
   // The popup usually reports the account + number; when it doesn't, they're found from the token
   z.object({ action: z.literal("embedded_signup"), code: z.string().min(10).max(2000), wabaId: z.string().regex(/^\d{5,30}$/).optional(), phoneNumberId: z.string().regex(/^\d{5,30}$/).optional(), businessId: z.string().regex(/^\d{5,30}$/).optional() }),
   z.object({ action: z.literal("test_number") }),
-  z.object({ action: z.literal("register") }),
+  z.object({ action: z.literal("register"), pin: z.string().regex(/^\d{6}$/).optional() }),
 ]);
 
 export async function POST(req: NextRequest) {
@@ -128,9 +128,9 @@ export async function POST(req: NextRequest) {
   if (parsed.data.action === "register") {
     const t = await ownToken(o.store.id);
     if (!t) return NextResponse.json({ error: "Connect your WhatsApp number first" }, { status: 404 });
-    const reg = await ensureRegistered(t.phoneNumberId, t.token);
+    const reg = await ensureRegistered(t.phoneNumberId, t.token, parsed.data.pin);
     await query(`UPDATE social_connections SET last_error = $2, updated_at = NOW() WHERE store_id = $1 AND channel = 'whatsapp'`, [o.store.id, reg.ok ? null : reg.error]);
-    if (!reg.ok) return NextResponse.json({ error: reg.error }, { status: 502 });
+    if (!reg.ok) return NextResponse.json({ error: reg.error, code: reg.code }, { status: 502 });
     return NextResponse.json({ ok: true, live: isLive(await numberState(t.phoneNumberId, t.token)) });
   }
 

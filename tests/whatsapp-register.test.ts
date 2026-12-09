@@ -73,3 +73,20 @@ describe("ensureRegistered", () => {
     expect(await ensureRegistered("555", "tok")).toEqual({ ok: false, error: "PIN mismatch" });
   });
 });
+
+describe("registering with the vendor's PIN", () => {
+  it("sends the vendor's PIN and explains a PIN mismatch", async () => {
+    const bodies: unknown[] = [];
+    vi.mocked(graph).mockImplementation(async (path: string, opts?: { body?: unknown }) => {
+      if (path.endsWith("/register")) {
+        bodies.push(opts?.body);
+        return { ok: false, error: "PIN mismatch (#133005)", code: 133005 } as never;
+      }
+      return { ok: true, data: { platform_type: "NOT_APPLICABLE" } } as never;
+    });
+    const r = await ensureRegistered("555", "tok", "123456");
+    expect(bodies[0]).toMatchObject({ pin: "123456" });
+    expect(r).toMatchObject({ ok: false, code: 133005 });
+    expect(!r.ok && r.error).toMatch(/two-step verification PIN/);
+  });
+});

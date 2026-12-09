@@ -23,8 +23,12 @@ export async function graph<T = Record<string, unknown>>(
     });
     const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (!res.ok || data.error) {
-      const err = (data.error ?? {}) as { message?: string; code?: number; error_user_msg?: string };
-      return { ok: false, error: err.error_user_msg || err.message || `Meta returned ${res.status}`, code: err.code };
+      const err = (data.error ?? {}) as { message?: string; code?: number; error_user_msg?: string; error_data?: { details?: string } };
+      // WhatsApp puts the useful part in error_data.details; keep the code so callers can explain it
+      const base = err.error_user_msg || err.message || `Meta returned ${res.status}`;
+      const details = err.error_data?.details;
+      const text = details && !base.includes(details) ? `${base} ${details}` : base;
+      return { ok: false, error: err.code ? `${text} (#${err.code})` : text, code: err.code };
     }
     return { ok: true, data: data as T };
   } catch (e) {

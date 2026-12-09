@@ -89,11 +89,30 @@ export function isLive(n: NumberState | null): boolean | null {
  * Business-app signup also lets vendors pick a fresh number, which still
  * needs registering. Only when Meta can't be asked does the flow decide.
  */
-export async function ensureRegistered(phoneNumberId: string, token: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function ensureRegistered(phoneNumberId: string, token: string, pin?: string): Promise<{ ok: true } | { ok: false; error: string; code?: number }> {
   const live = isLive(await numberState(phoneNumberId, token));
   if (live === true || (live === null && isBusinessAppOnboarding())) return { ok: true };
-  const reg = await graph(`${phoneNumberId}/register`, { token, body: { messaging_product: "whatsapp", pin: String(randomInt(100000, 999999)) } });
-  return reg.ok ? { ok: true } : { ok: false, error: reg.error };
+  // The PIN becomes the number's two-step verification PIN. A number that already
+  // has one must be registered with that same PIN (the vendor's).
+  const reg = await graph(`${phoneNumberId}/register`, { token, body: { messaging_product: "whatsapp", pin: pin ?? String(randomInt(100000, 999999)) } });
+  return reg.ok ? { ok: true } : { ok: false, error: registerError(reg.code, reg.error), code: reg.code };
+}
+
+/** Meta's registration errors, in words a vendor can act on. */
+export function registerError(code: number | undefined, raw: string): string {
+  switch (code) {
+    case 133005:
+      return "This number has a two-step verification PIN. Enter that 6-digit PIN and try again, or turn the PIN off in WhatsApp Manager (Phone numbers -> your number -> Two-step verification).";
+    case 133006:
+      return "Meta hasn't verified this phone number yet. Finish verifying it with the code Meta sends, in WhatsApp Manager -> Phone numbers.";
+    case 133008:
+    case 133009:
+      return "Too many wrong PIN attempts. Wait a few hours, or reset the PIN in WhatsApp Manager, then try again.";
+    case 133016:
+      return "Meta's limit of registration attempts for this number was reached (10 in 3 days). Try again later.";
+    default:
+      return raw;
+  }
 }
 
 /** Link the account to our webhook, register the number, save it encrypted. */
