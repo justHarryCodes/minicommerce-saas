@@ -7,7 +7,7 @@
 // the live preview, PNG exports and every MP4 frame, so they always match.
 
 export type Easing = "smooth" | "bouncy" | "snappy";
-export type Enter = "none" | "fade" | "rise" | "drop" | "left" | "right" | "pop" | "zoom" | "type" | "wipe";
+export type Enter = "none" | "fade" | "rise" | "drop" | "left" | "right" | "pop" | "zoom" | "type" | "wipe" | "words" | "count" | "grow";
 export type Loop = "none" | "float" | "pulse" | "spin" | "sway";
 
 export interface Motion {
@@ -40,6 +40,8 @@ export interface RectEl extends Base {
   stroke?: string;
   strokeWidth?: number;
   shadow?: boolean;
+  /** A solid offset shadow (the flat "sticker" look) */
+  hard?: { dx: number; dy: number; color: string };
 }
 
 export interface CircleEl extends Base {
@@ -83,6 +85,8 @@ export interface ImageEl extends Base {
   radius?: number;
   /** Fully round top corners (an arch) */
   arch?: boolean;
+  /** "contain" fits the whole picture in the box (stickers); default covers it */
+  fit?: "cover" | "contain";
   ring?: { color: string; width: number };
   shadow?: boolean;
 }
@@ -118,6 +122,8 @@ export interface PillEl extends Base {
   color: string;
   align?: "left" | "center";
   arrow?: boolean;
+  /** "ribbon" has notched ends; "square" is a tag with small corners */
+  shape?: "round" | "ribbon" | "square";
 }
 
 /** A round sticker: "FREE", "NEW", a date */
@@ -130,6 +136,8 @@ export interface BadgeEl extends Base {
   sub?: string;
   bg: string;
   color: string;
+  /** A spiky starburst or a wavy seal instead of a circle */
+  shape?: "circle" | "burst" | "seal";
 }
 
 /** Falling confetti inside an area (animated; frozen in posters) */
@@ -144,7 +152,180 @@ export interface ConfettiEl extends Base {
   seed: number;
 }
 
-export type El = RectEl | CircleEl | TextEl | ImageEl | LogoEl | QrEl | PillEl | BadgeEl | ConfettiEl;
+/** A line icon from icons.ts, optionally on a round or square tile */
+export interface IconEl extends Base {
+  type: "icon";
+  name: string;
+  cx: number;
+  cy: number;
+  /** Width of the drawn icon */
+  size: number;
+  color: string;
+  bg?: string;
+  shape?: "circle" | "square";
+  /** Tile size relative to the icon (default 1.9) */
+  pad?: number;
+}
+
+export type PhoneScreen = "store" | "checkout" | "orders" | "chat";
+
+export interface PhoneItem {
+  name: string;
+  price: string;
+  img?: string;
+}
+
+export interface ChatLine {
+  from: "customer" | "vendor";
+  text: string;
+}
+
+/** A phone mockup with a live-looking Duka screen. Height is w × 2.04. */
+export interface PhoneEl extends Base {
+  type: "phone";
+  x: number;
+  y: number;
+  w: number;
+  screen: PhoneScreen;
+  accent: string;
+  store?: string;
+  items?: PhoneItem[];
+  chat?: ChatLine[];
+  total?: string;
+  shadow?: boolean;
+}
+
+/** A phone notification: "New order · ₦18,500". Height is w × 0.24. */
+export interface ToastEl extends Base {
+  type: "toast";
+  x: number;
+  y: number;
+  w: number;
+  icon: string;
+  title: string;
+  sub: string;
+  time?: string;
+  accent: string;
+  dark?: boolean;
+}
+
+/** A chat bubble. `x`/`w` are the lane it sits in; it hugs its side. */
+export interface BubbleEl extends Base {
+  type: "bubble";
+  x: number;
+  y: number;
+  w: number;
+  text: string;
+  side: "left" | "right";
+  size: number;
+  bg: string;
+  color: string;
+  time?: string;
+}
+
+/** A small bar chart (grows in with the "grow" entrance) */
+export interface BarsEl extends Base {
+  type: "bars";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  values: number[];
+  labels?: string[];
+  color: string;
+  track?: string;
+  labelColor?: string;
+  /** Index drawn in `hi` */
+  highlight?: number;
+  hi?: string;
+}
+
+/** A progress ring with a label inside */
+export interface RingEl extends Base {
+  type: "ring";
+  cx: number;
+  cy: number;
+  r: number;
+  /** 0–1 */
+  value: number;
+  color: string;
+  track: string;
+  width: number;
+  label?: string;
+  labelColor?: string;
+}
+
+/** A store product card. Height is w × 1.5. */
+export interface ProductEl extends Base {
+  type: "product";
+  x: number;
+  y: number;
+  w: number;
+  src?: string | null;
+  name: string;
+  price: string;
+  was?: string;
+  tag?: string;
+  bg: string;
+  ink: string;
+  muted: string;
+  accent: string;
+  onAccent: string;
+  shadow?: boolean;
+}
+
+/** A row of chips that scrolls sideways across the full width */
+export interface MarqueeEl extends Base {
+  type: "marquee";
+  x: number;
+  y: number;
+  w: number;
+  items: string[];
+  size: number;
+  bg: string;
+  color: string;
+  /** px per second; negative scrolls right */
+  speed: number;
+}
+
+/** A flat vector illustration from clipart.ts, drawn in a size × size box */
+export interface ClipEl extends Base {
+  type: "clip";
+  name: string;
+  cx: number;
+  cy: number;
+  size: number;
+  colors?: Partial<ClipColors>;
+  flip?: boolean;
+}
+
+export interface ClipColors {
+  main: string;
+  second: string;
+  ink: string;
+  light: string;
+}
+
+export type DecoKind = "blob" | "rays" | "squiggle" | "arrow" | "sparkles" | "dots" | "rings" | "zigzag" | "underline" | "plus" | "wave" | "corners" | "halftone" | "stars";
+
+/** A decorative shape that fills its box */
+export interface DecoEl extends Base {
+  type: "deco";
+  kind: DecoKind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color: string;
+  color2?: string;
+  seed?: number;
+  /** Line width for strokes (defaults to the box size) */
+  line?: number;
+}
+
+export type El = ClipEl | DecoEl | RectEl | CircleEl | TextEl | ImageEl | LogoEl | QrEl | PillEl | BadgeEl | ConfettiEl | IconEl | PhoneEl | ToastEl | BubbleEl | BarsEl | RingEl | ProductEl | MarqueeEl;
+
+export type PatternKind = "dots" | "slant" | "ankara" | "wheels" | "adire" | "grid";
 
 export interface Background {
   color: string;
@@ -156,6 +337,8 @@ export interface Background {
   overlay?: number;
   /** Soft glowing blobs that drift slowly */
   glow?: string[];
+  /** A repeating brand pattern drawn over the colour (drifts in animations) */
+  pattern?: { kind: PatternKind; color: string; opacity?: number };
 }
 
 export interface Scene {
@@ -163,7 +346,20 @@ export interface Scene {
   bg: Background;
   elements: El[];
   /** How this scene hands over to the next */
-  transition?: "fade" | "slide" | "cut";
+  transition?: Transition;
+  /** Voice-over line for this scene (on-screen spelling: ₦, 24/7…) */
+  vo?: string;
+}
+
+export type Transition = "fade" | "slide" | "cut" | "zoom" | "wipe" | "circle" | "push";
+
+/** Burned-in captions (the scene's voice-over, a few words at a time) */
+export interface Captions {
+  bg: string;
+  color: string;
+  hi: string;
+  /** 0–1 down the canvas */
+  y: number;
 }
 
 export interface Design {
@@ -171,6 +367,7 @@ export interface Design {
   height: number;
   scenes: Scene[];
   easing: Easing;
+  captions?: Captions;
 }
 
 export const MAX_SECONDS = 60;

@@ -1,0 +1,492 @@
+// Campaign ideas: one click loads a template, colours, size and copy.
+// Every claim sticks to DUKA_FACTS (copy.ts). Prices on products and
+// notifications are examples and read as such. A sprinkle of Pidgin keeps
+// it Naija; keep it light and friendly.
+
+import type { Content } from "./presets";
+
+// The same categories as the poster generator (posts.ts), plus Reels
+export type IdeaGroup = "Marketing" | "Promotional" | "Vendor onboarding" | "Duka tips" | "Features" | "Seasonal" | "Reels & TikTok";
+export const IDEA_GROUPS: IdeaGroup[] = ["Marketing", "Promotional", "Vendor onboarding", "Duka tips", "Features", "Seasonal", "Reels & TikTok"];
+
+export interface Idea {
+  id: string;
+  name: string;
+  group: IdeaGroup;
+  template: string;
+  palette?: string;
+  format?: string;
+  animated?: boolean;
+  content: Partial<Content>;
+}
+
+const L = "dukanigeria.com";
+
+export const IDEAS: Idea[] = [
+  /* ───── Awareness ───── */
+  {
+    id: "stop-dms",
+    name: "Stop selling in DMs",
+    group: "Marketing",
+    template: "compare",
+    palette: "ink",
+    content: {
+      eyebrow: "Sound familiar?",
+      headline: "Stop selling in *DMs*. Start running a *store*.",
+      titleA: "In your DMs",
+      cons: ["“How much?” on every post", "“Send proof of payment”", "Orders lost in old chats", "Stock in a notebook"],
+      titleB: "On Duka",
+      points: ["Prices on every product", "Payments confirmed for you", "Every order in one place", "Stock that updates itself"],
+      cta: "Create your free store",
+      link: L,
+    },
+  },
+  {
+    id: "one-link",
+    name: "One link replaces “send pictures”",
+    group: "Marketing",
+    template: "phone",
+    palette: "cream",
+    content: {
+      eyebrow: "yourbrand.dukanigeria.com",
+      headline: "One link replaces every *“send me pictures”*",
+      body: "Every product, price and size in one store. Share it on WhatsApp, Instagram and TikTok.",
+      screen: "store",
+      store: "Adaeze Styles",
+      cta: "Get your free link",
+      link: L,
+      sticker: "/studio/stickers/link-in-bio.png",
+    },
+  },
+  {
+    id: "free-start",
+    name: "₦0 to start",
+    group: "Promotional",
+    template: "stat",
+    palette: "sunrise",
+    content: { eyebrow: "No card needed", stat: "₦0", statLabel: "to open your online store", body: "Create your Duka store on the Free plan and start taking orders today. Upgrade only when you need more.", cta: "Start free", link: L },
+  },
+  {
+    id: "big-brand",
+    name: "Look like a big brand",
+    group: "Marketing",
+    template: "spotlight",
+    palette: "ink",
+    content: { eyebrow: "For Nigerian vendors", headline: "Small business. *Big brand* energy.", body: "A beautiful store, your own link and a checkout that collects the money. All from your phone.", cta: "Create your free store", link: L, photo: "/campaign/brand.jpg" },
+  },
+  {
+    id: "scan-flyer",
+    name: "Event flyer with QR",
+    group: "Promotional",
+    template: "lead",
+    palette: "naija",
+    format: "flyer",
+    content: { eyebrow: "Free for vendors", headline: "Scan to open your *Duka store*", body: "No website skills needed. Set up on your phone in minutes.", points: ["Free to start", "Share one link", "Get paid online"], link: L, cta: "Scan with your camera" },
+  },
+  {
+    id: "numbers",
+    name: "Duka in numbers",
+    group: "Marketing",
+    template: "stats",
+    palette: "ink",
+    content: {
+      eyebrow: "Duka in numbers",
+      headline: "Everything you need to *sell online*",
+      steps: [
+        { title: "₦0", text: "to open your store and start selling", icon: "wallet" },
+        { title: "4", text: "ways to get paid: card, transfer, USSD, delivery", icon: "card" },
+        { title: "24/7", text: "your store stays open, even while you sleep", icon: "clock" },
+        { title: "1", text: "link for every product you sell", icon: "link" },
+      ],
+      cta: "Start free",
+      link: L,
+      sticker: "/studio/stickers/made-in-naija.png",
+    },
+  },
+
+  /* ───── Features ───── */
+  {
+    id: "duka-pay",
+    name: "Duka Pay checkout",
+    group: "Features",
+    template: "phone",
+    palette: "naija",
+    content: {
+      eyebrow: "Duka Pay, secured by Paystack",
+      headline: "No more *“send proof of payment”*",
+      body: "Customers pay by card, transfer or USSD at checkout, and Duka confirms it for you.",
+      screen: "checkout",
+      store: "Mama Nkechi Foods",
+      cta: "Turn on Duka Pay",
+      link: L,
+      sticker: "/studio/stickers/pay-on-delivery.png",
+    },
+  },
+  {
+    id: "dashboard",
+    name: "Your business, one screen",
+    group: "Features",
+    template: "phone",
+    palette: "ink",
+    content: { eyebrow: "Orders, money and stock", headline: "Your whole business on *one screen*", body: "Live orders and sales, stock that updates itself, and payouts to your bank.", screen: "orders", store: "Kemi's Closet", cta: "See your dashboard", link: L, sticker: null },
+  },
+  {
+    id: "whatsapp-bot",
+    name: "WhatsApp shop bot",
+    group: "Features",
+    template: "launch",
+    palette: "naija",
+    content: { icon: "whatsapp", badge: "24/7", statLabel: "in the chat", eyebrow: "On Duka", headline: "Sell *inside WhatsApp*, even while you sleep", body: "The Duka shop bot answers customers and takes orders right in the chat.", points: ["Customers browse in the chat", "They add to cart and check out", "You get the order alert"], cta: "Connect WhatsApp", link: L },
+  },
+  {
+    id: "google",
+    name: "Found on Google",
+    group: "Features",
+    template: "launch",
+    palette: "cream",
+    content: { icon: "search", badge: "SEO", statLabel: "built in", eyebrow: "Get found", headline: "Customers who *don't follow you* yet", body: "Your products show on Google and on Duka Discover, with a verified-seller badge.", points: ["Products show up on Google", "Listed on Duka Discover", "Verified-seller badge"], cta: "Get found", link: L },
+  },
+  {
+    id: "all-features",
+    name: "Every tool you need",
+    group: "Features",
+    template: "features",
+    palette: "ink",
+    content: {
+      eyebrow: "Every tool your store needs",
+      headline: "One app. Your *whole business*.",
+      steps: [
+        { title: "Your own store link", text: "yourbrand.dukanigeria.com, live in minutes", icon: "store" },
+        { title: "Duka Pay", text: "Card, transfer and USSD, secured by Paystack", icon: "card" },
+        { title: "WhatsApp shop bot", text: "Customers browse and buy inside the chat", icon: "whatsapp" },
+        { title: "Stock that updates itself", text: "Low-stock alerts before you run out", icon: "box" },
+        { title: "Found on Google", text: "Your products show up in search", icon: "search" },
+        { title: "Team accounts", text: "Logins for your packers and cashiers", icon: "users" },
+      ],
+      cta: "Start free",
+      link: L,
+    },
+  },
+  {
+    id: "plans",
+    name: "Free → Pro → Business",
+    group: "Promotional",
+    template: "plans",
+    palette: "cream",
+    content: {
+      eyebrow: "Plans that grow with you",
+      headline: "Start *free*. Grow into a *brand*.",
+      steps: [
+        { title: "Free", text: "Start from your phone. Your own store link, for ₦0.", icon: "phone" },
+        { title: "Pro", text: "Your own .com, discount codes, cart reminders and analytics.", icon: "trend" },
+        { title: "Business", text: "Room for a big catalogue, plus staff accounts for your team.", icon: "users" },
+      ],
+      body: "No card needed to start. Upgrade only when you need more.",
+      cta: "See plans",
+      link: "dukanigeria.com/pricing",
+    },
+  },
+  {
+    id: "own-domain",
+    name: "Your own .com",
+    group: "Promotional",
+    template: "spotlight",
+    palette: "ember",
+    content: { eyebrow: "On the Pro plan", headline: "Your brand deserves its *own .com*", body: "Connect your own domain to your Duka store, with discount codes, cart reminders and analytics.", cta: "Go Pro", link: L, photo: "/campaign/owndomain.jpg" },
+  },
+  {
+    id: "journey",
+    name: "Order journey",
+    group: "Vendor onboarding",
+    template: "flow",
+    palette: "ink",
+    content: {
+      eyebrow: "How an order flows",
+      headline: "From *link* to *payout*, handled",
+      steps: [
+        { title: "Share your link", text: "On WhatsApp, Instagram and TikTok", icon: "link" },
+        { title: "Customer orders", text: "Photos and prices on every product", icon: "bag" },
+        { title: "They pay at checkout", text: "Card, transfer, USSD or on delivery", icon: "card" },
+        { title: "You get the alert", text: "New orders straight to your phone", icon: "bell" },
+        { title: "You deliver", text: "Update the status as it ships", icon: "truck" },
+        { title: "Get your payout", text: "Next working day, to your bank", icon: "bank" },
+      ],
+      cta: "Start free",
+      link: L,
+    },
+  },
+  {
+    id: "team",
+    name: "Staff accounts",
+    group: "Features",
+    template: "launch",
+    palette: "ink",
+    content: { icon: "users", badge: "TEAM", statLabel: "accounts", eyebrow: "On the Business plan", headline: "Run it like a *company*", body: "Give your packers, cashiers and managers their own logins. Everyone sees what they need.", points: ["Room for a big catalogue", "Staff logins with the right access"], cta: "See Business", link: "dukanigeria.com/pricing" },
+  },
+
+  /* ───── Reels & TikTok ───── */
+  {
+    id: "reel-dm-price",
+    name: "Reel: “DM for price”",
+    group: "Reels & TikTok",
+    template: "kinetic",
+    palette: "ink",
+    format: "story",
+    animated: true,
+    content: { lines: ["Still saying *“DM for price”*?", "Your customers are *tired* of asking.", "Put every product in *one link*.", "Let them *pay* at checkout.", "Get the alert. Pack. *Deliver.*", "That's *Duka*."], photo: "/hero-poster.jpg", quote: "Open your store today", cta: "Start free", link: L },
+  },
+  {
+    id: "reel-alerts",
+    name: "Reel: the order-alert sound",
+    group: "Reels & TikTok",
+    template: "alerts",
+    palette: "ink",
+    format: "story",
+    animated: true,
+    content: {
+      eyebrow: "A normal day on Duka",
+      headline: "The sound of your *business* moving",
+      steps: [
+        { title: "New order", text: "Ankara wrap dress · ₦18,500", icon: "bag" },
+        { title: "Payment received", text: "₦18,500 confirmed by Duka Pay", icon: "card" },
+        { title: "Order shipped", text: "Your customer gets the update", icon: "truck" },
+        { title: "Low stock", text: "Only 2 left: Adire two-piece", icon: "box" },
+        { title: "Payout sent", text: "₦186,000 to your bank account", icon: "bank" },
+      ],
+      cta: "Start selling",
+      link: L,
+    },
+  },
+  {
+    id: "reel-chat",
+    name: "Reel: the DM chaos",
+    group: "Reels & TikTok",
+    template: "chat",
+    palette: "naija",
+    format: "story",
+    animated: true,
+    content: {
+      eyebrow: "Still selling like this?",
+      chat: [
+        { from: "customer", text: "Good evening. How much is the black bag?" },
+        { from: "customer", text: "Abeg send pictures of the other colours" },
+        { from: "vendor", text: "Ok ma, sending now…" },
+        { from: "customer", text: "Do you have size 40 in the slides?" },
+        { from: "customer", text: "I've sent the money. Check am" },
+        { from: "customer", text: "Hello?? Are you there?" },
+      ],
+      headline: "Let your *store* answer for you",
+      points: ["Prices and sizes on every product", "Customers pay at checkout", "You just pack and deliver"],
+      store: "Adaeze Styles",
+      quote: "Your store is one link away",
+      cta: "Start free",
+      link: L,
+    },
+  },
+  {
+    id: "reel-sleep",
+    name: "Reel: sell while you sleep",
+    group: "Reels & TikTok",
+    template: "kinetic",
+    palette: "sunrise",
+    format: "story",
+    animated: true,
+    content: { lines: ["It's *2am*.", "You're asleep.", "Your Duka store is *open*.", "A customer orders. *Pays.*", "You wake up to the *alert*.", "Your store never sleeps."], photo: "/campaign/money.jpg", quote: "Open 24/7. Start free.", cta: "Start free", link: L },
+  },
+  {
+    id: "reel-steps",
+    name: "Explainer: start in 4 steps",
+    group: "Vendor onboarding",
+    template: "steps",
+    palette: "ink",
+    format: "story",
+    animated: true,
+    content: {
+      eyebrow: "How it works",
+      headline: "Start selling online in *4 steps*",
+      steps: [
+        { title: "Create your store", text: "Sign up free and pick your store name." },
+        { title: "Add your products", text: "Photos, prices and stock in a few taps." },
+        { title: "Share your link", text: "Post it on WhatsApp, Instagram and TikTok." },
+        { title: "Get paid", text: "Customers pay online with Duka Pay or by bank transfer." },
+      ],
+      body: "Your store is waiting",
+      cta: "Start free",
+      link: L,
+      photo: "/hero-poster.jpg",
+    },
+  },
+
+  /* ───── Education ───── */
+  {
+    id: "tips-orders",
+    name: "5 ways to get more orders",
+    group: "Duka tips",
+    template: "tips",
+    palette: "cream",
+    format: "portrait",
+    content: {
+      eyebrow: "Save this for later",
+      headline: "5 ways to get *more orders* online",
+      steps: [
+        { title: "Post your link daily", text: "Put your Duka store link on your WhatsApp status every day.", icon: "link" },
+        { title: "Show the price", text: "“DM for price” loses buyers. Your store shows every price.", icon: "tag" },
+        { title: "Use clear photos", text: "A plain background, good daylight, and the item in use.", icon: "sparkles" },
+        { title: "Offer pay on delivery", text: "It helps first-time customers trust you.", icon: "truck" },
+        { title: "Reply fast", text: "New-order alerts on your phone help you answer in minutes.", icon: "bell" },
+      ],
+      quote: "Your store is ready when you are",
+      cta: "Start free",
+      link: L,
+    },
+  },
+  {
+    id: "myths",
+    name: "Myths about selling online",
+    group: "Duka tips",
+    template: "myth",
+    palette: "ink",
+    format: "portrait",
+    content: {
+      eyebrow: "Myth vs fact",
+      headline: "3 myths stopping you from *selling online*",
+      steps: [
+        { title: "I need to pay a developer to build a website", text: "Your Duka store is live in minutes, right from your phone." },
+        { title: "Collecting payments online is complicated", text: "Duka Pay, secured by Paystack, is built into your checkout." },
+        { title: "Selling online is only for big brands", text: "Start free on Duka. Upgrade only when you need more." },
+      ],
+      quote: "No more excuses. Start today.",
+      cta: "Start free",
+      link: L,
+    },
+  },
+  {
+    id: "photo-tips",
+    name: "Product photo tips",
+    group: "Duka tips",
+    template: "points",
+    palette: "sunrise",
+    content: { eyebrow: "Seller tip", headline: "Phone photos that *sell*", points: ["Shoot by a window in daylight", "Use a plain wall or cloth behind", "Show the item in use or worn", "Add 3–4 angles per product"], cta: "Add your products", link: L, photo: null },
+  },
+  {
+    id: "dm-vs-checkout",
+    name: "Proof of payment vs checkout",
+    group: "Marketing",
+    template: "problem",
+    palette: "ember",
+    format: "story",
+    animated: true,
+    content: {
+      eyebrow: "Sound familiar?",
+      headline: "Tired of checking *“proof of payment”*?",
+      body: "Let *checkout* collect the money.",
+      points: ["Card, transfer and USSD", "Payment confirmed for you", "Receipts sent for every order", "Payouts to your bank"],
+      quote: "Get paid the easy way",
+      cta: "Start free",
+      link: L,
+      photo: "/campaign/dukapay.jpg",
+    },
+  },
+
+  /* ───── Seasonal ───── */
+  {
+    id: "detty-december",
+    name: "Detty December rush",
+    group: "Seasonal",
+    template: "offer",
+    palette: "berry",
+    content: { badge: "DEC", statLabel: "is here", headline: "Detty December don land. Is your *store* ready?", body: "December shoppers buy fast. Give them one link to browse, order and pay.", points: ["Every product in one link", "Payments confirmed for you", "Order alerts on your phone"], cta: "Get your store ready", link: L, photo: "/campaign/festive.jpg" },
+  },
+  {
+    id: "december-tips",
+    name: "December sales tips",
+    group: "Seasonal",
+    template: "tips",
+    palette: "berry",
+    format: "story",
+    animated: true,
+    content: {
+      eyebrow: "Ember months playbook",
+      headline: "5 ways to get more orders this *December*",
+      steps: [
+        { title: "Post your link daily", text: "Put your Duka store link on your WhatsApp status every day.", icon: "link" },
+        { title: "Make a gift section", text: "Group gift-ready items in one category for busy shoppers.", icon: "gift" },
+        { title: "Show the price", text: "“DM for price” loses buyers. Your store shows every price.", icon: "tag" },
+        { title: "Share delivery times", text: "Tell customers when to order to get it before Christmas.", icon: "truck" },
+        { title: "Reply fast", text: "New-order alerts on your phone help you answer in minutes.", icon: "bell" },
+      ],
+      quote: "Make this December your best yet",
+      cta: "Start free",
+      link: L,
+    },
+  },
+  {
+    id: "new-year",
+    name: "New year, new store",
+    group: "Seasonal",
+    template: "kinetic",
+    palette: "berry",
+    format: "story",
+    animated: true,
+    content: { lines: ["New year.", "Same *“DM for price”*?", "Not this year.", "Open your *Duka store*.", "Sell like a *brand*."], photo: "/campaign/celebrate.jpg", quote: "Start the year selling", cta: "Start free", link: L },
+  },
+  {
+    id: "sallah",
+    name: "Sallah & festive sales",
+    group: "Seasonal",
+    template: "offer",
+    palette: "naija",
+    content: { badge: "SALE", statLabel: "season", headline: "Festive shoppers are *online*. Are you?", body: "Put your best products in one link and let customers order and pay any time.", points: ["Share on WhatsApp & Instagram", "Card, transfer, USSD or on delivery"], cta: "Open your store", link: L, photo: "/campaign/festive.jpg" },
+  },
+  {
+    id: "new-drop",
+    name: "New drop (for vendors to share)",
+    group: "Promotional",
+    template: "product",
+    palette: "cream",
+    content: { eyebrow: "New on Adaeze Styles", headline: "Fresh drop. *Order it* before it sells out.", product: "Ankara wrap dress", price: "₦18,500", oldPrice: "", store: "Adaeze Styles", sticker: "/studio/stickers/new-drop.png", cta: "Shop now", link: "adaezestyles.dukanigeria.com" },
+  },
+
+  /* ───── Naija vibes ───── */
+  {
+    id: "lagos-kano",
+    name: "From Lagos to Kano",
+    group: "Marketing",
+    template: "cities",
+    palette: "naija",
+    content: {
+      eyebrow: "Proudly Naija",
+      headline: "From *Lagos* to *Kano*, one store reaches them all",
+      body: "Customers anywhere in Nigeria can find your store, order and pay online.",
+      lines: ["Lagos", "Abuja", "Port Harcourt", "Kano", "Ibadan", "Enugu", "Aba", "Benin City", "Onitsha", "Kaduna", "Jos", "Owerri", "Calabar", "Abeokuta", "Uyo", "Ilorin", "Warri", "Asaba"],
+      cta: "Open your store",
+      link: L,
+    },
+  },
+  {
+    id: "oya",
+    name: "Oya, open your shop",
+    group: "Marketing",
+    template: "spotlight",
+    palette: "sunrise",
+    content: { eyebrow: "Oya, no dulling", headline: "Your shop deserves to be *online*", body: "From Balogun to Ariaria, take your shop to every customer's phone. Free to start.", cta: "Open your store", link: L, photo: "/hero-poster.jpg" },
+  },
+  {
+    id: "proudly-naija",
+    name: "Proudly Naija, built on Duka",
+    group: "Marketing",
+    template: "stat",
+    palette: "naija",
+    content: { eyebrow: "Made for Nigerian sellers", stat: "Naija", statLabel: "Proudly Naija. Built on Duka.", body: "Fashion, food, beauty, gadgets and services: Nigerian businesses sell online with Duka.", cta: "Join them", link: L },
+  },
+  {
+    id: "pay-on-delivery",
+    name: "Pay on delivery",
+    group: "Features",
+    template: "launch",
+    palette: "sunrise",
+    content: { icon: "truck", badge: "POD", statLabel: "available", eyebrow: "Trust sells", headline: "First-time buyer? Offer *pay on delivery*", body: "Let new customers pay when the order arrives, alongside card, transfer and USSD.", points: ["Builds trust with new buyers", "Every order tracked in one place"], cta: "Set up checkout", link: L },
+  },
+];
+
+export const ideaById = (id: string) => IDEAS.find((i) => i.id === id);

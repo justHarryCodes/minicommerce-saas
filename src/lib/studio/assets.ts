@@ -71,6 +71,8 @@ export async function loadAssets(design: Design): Promise<Assets> {
     if (scene.bg.photo) jobs.push(loadImage(scene.bg.photo));
     for (const el of scene.elements) {
       if (el.type === "image") jobs.push(loadImage(el.src));
+      if (el.type === "product" && el.src) jobs.push(loadImage(el.src));
+      if (el.type === "phone") for (const it of el.items ?? []) if (it.img) jobs.push(loadImage(it.img));
       if (el.type === "logo") jobs.push(loadImage(LOGO_SRC));
       if (el.type === "qr") jobs.push(loadQr(el.data, el.dark, el.light));
     }

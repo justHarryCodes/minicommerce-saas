@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { verifyAdminSession } from "@/lib/admin-auth";
-import StudioClient from "./StudioClient";
+import StudioTabs from "./StudioTabs";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Studio" };
@@ -13,10 +13,10 @@ export default async function StudioPage() {
       <div>
         <h1 className="text-2xl font-black" style={{ color: "var(--text-primary)" }}>Studio</h1>
         <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-          Posters, flyers, carousels and short animations (up to 60 seconds, no voice) to market Duka. Everything is made in your browser.
+          Market Duka on Instagram, X and TikTok. Generate endless posters by category (marketing, promos, onboarding, tips and more), or build infographics, carousels and voice-over Reels in the editor. Everything is made in your browser.
         </p>
       </div>
-      <StudioClient />
+      <StudioTabs />
     </div>
   );
 }

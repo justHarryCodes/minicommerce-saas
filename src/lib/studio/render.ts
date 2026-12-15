@@ -3,8 +3,10 @@
 // `still` draws the settled state (everything entered, loops at rest), which
 // is what posters and carousel images use.
 
+import { drawClip } from "./clipart";
+import { iconPath2D } from "./icons";
 import { fontFor, layoutText, type Measure } from "./layout";
-import { TRANSITION, type Background, type Design, type El, type Motion, type Paint, type Scene } from "./types";
+import { TRANSITION, type Background, type DecoEl, type Design, type El, type Motion, type Paint, type PhoneEl, type PhoneItem, type Scene } from "./types";
 
 export type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 /** Loaded images keyed by src (and "qr:<data>|<dark>|<light>" for QR codes) */
@@ -103,6 +105,7 @@ function drawBackground(ctx: Ctx, bg: Background, W: number, H: number, t: numbe
     ctx.fillStyle = withAlpha(bg.color, bg.overlay ?? 0.6);
     ctx.fillRect(0, 0, W, H);
   }
+  if (bg.pattern) drawPattern(ctx, bg.pattern, W, H, t, Math.min(W, H) / 1080);
   (bg.glow ?? []).forEach((c, i) => {
     const cx = W * (0.15 + ((i * 0.61) % 1) * 0.7) + Math.sin(t * 0.35 + i * 2) * W * 0.06;
     const cy = H * (0.2 + ((i * 0.37 + 0.3) % 1) * 0.6) + Math.cos(t * 0.3 + i) * H * 0.05;
@@ -113,6 +116,90 @@ function drawBackground(ctx: Ctx, bg: Background, W: number, H: number, t: numbe
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   });
+}
+
+/** Repeating brand patterns. Ankara and Adire nod to Nigerian textiles; wheels echo the cart in the Duka mark. */
+function drawPattern(ctx: Ctx, p: NonNullable<Background["pattern"]>, W: number, H: number, t: number, u: number) {
+  ctx.save();
+  ctx.globalAlpha *= p.opacity ?? 0.12;
+  ctx.strokeStyle = p.color;
+  ctx.fillStyle = p.color;
+  ctx.lineCap = "round";
+  const drift = t * 14 * u;
+  const grid = (s: number, fn: (x: number, y: number, row: number, col: number) => void) => {
+    const o = drift % s;
+    for (let row = -1, y = -s; y < H + s; y += s, row++) for (let col = -1, x = -s; x < W + s; x += s, col++) fn(x + o, y + o * 0.5, row, col);
+  };
+  switch (p.kind) {
+    case "dots":
+      grid(44 * u, (x, y) => {
+        ctx.beginPath();
+        ctx.arc(x, y, 4.5 * u, 0, TAU);
+        ctx.fill();
+      });
+      break;
+    case "grid": {
+      const s = 80 * u, o = drift % s;
+      ctx.lineWidth = 2 * u;
+      ctx.beginPath();
+      for (let x = -s; x < W + s; x += s) ctx.moveTo(x + o, 0), ctx.lineTo(x + o, H);
+      for (let y = -s; y < H + s; y += s) ctx.moveTo(0, y + o), ctx.lineTo(W, y + o);
+      ctx.stroke();
+      break;
+    }
+    case "slant": {
+      const s = 64 * u, o = drift % s;
+      ctx.lineWidth = 12 * u;
+      ctx.beginPath();
+      for (let x = -H; x < W + H; x += s) ctx.moveTo(x + o, 0), ctx.lineTo(x + o - H, H);
+      ctx.stroke();
+      break;
+    }
+    case "wheels":
+      ctx.lineWidth = 7 * u;
+      grid(130 * u, (x, y, row) => {
+        const cx = x + (row % 2 ? 65 * u : 0);
+        ctx.beginPath();
+        ctx.arc(cx, y, 24 * u, 0, TAU);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, y, 7 * u, 0, TAU);
+        ctx.fill();
+      });
+      break;
+    case "adire":
+      ctx.lineWidth = 5 * u;
+      grid(150 * u, (x, y) => {
+        for (const r of [18, 38, 58]) {
+          ctx.beginPath();
+          ctx.arc(x, y, r * u, 0, TAU);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(x + 75 * u, y + 75 * u, 7 * u, 0, TAU);
+        ctx.fill();
+      });
+      break;
+    case "ankara": {
+      const s = 150 * u;
+      ctx.lineWidth = 5 * u;
+      grid(s, (x, y, row, col) => {
+        const d = s / 2;
+        ctx.beginPath();
+        ctx.moveTo(x, y - d), ctx.lineTo(x + d, y), ctx.lineTo(x, y + d), ctx.lineTo(x - d, y), ctx.closePath();
+        ctx.stroke();
+        const k = (row + col) % 2 ? 0.22 : 0.36;
+        ctx.beginPath();
+        ctx.moveTo(x, y - d * k * 2), ctx.lineTo(x + d * k * 2, y), ctx.lineTo(x, y + d * k * 2), ctx.lineTo(x - d * k * 2, y), ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x + d, y + d, 12 * u, 0, TAU);
+        ctx.fill();
+      });
+      break;
+    }
+  }
+  ctx.restore();
 }
 
 /* ───────────── elements ───────────── */
@@ -139,12 +226,50 @@ function logoSize(el: Extract<El, { type: "logo" }>, m: Measure) {
   return { mw, gap: el.h * 0.22, tw, font, fs, w: mw + el.h * 0.22 + tw };
 }
 
+export function bubbleGeom(el: Extract<El, { type: "bubble" }>, m: Measure) {
+  const pad = el.size * 0.7;
+  const maxW = el.w * 0.8;
+  const L = layoutText({ text: el.text, size: el.size, font: "body", weight: 600, w: maxW - pad * 2, lineHeight: 1.3 }, m);
+  const timeW = el.time ? m(el.time, fontFor({ font: "body", weight: 600, size: el.size * 0.6 })) : 0;
+  const textW = Math.max(...L.lines.map((l) => l.w), 0);
+  const w = Math.min(maxW, Math.max(textW, timeW + el.size * 1.6) + pad * 2);
+  const h = L.height + pad * 1.3 + (el.time ? el.size * 0.75 : 0);
+  return { x: el.side === "right" ? el.x + el.w - w : el.x, w, h, pad, L };
+}
+
+export const PHONE_RATIO = 2.04;
+export const TOAST_RATIO = 0.24;
+export const PRODUCT_RATIO = 1.5;
+export const marqueeHeight = (size: number) => size * 2.2;
+
 function boxOf(el: El, m: Measure): Box {
   switch (el.type) {
+    case "clip":
+      return { x: el.cx - el.size / 2, y: el.cy - el.size / 2, w: el.size, h: el.size };
+    case "deco":
     case "rect":
     case "image":
     case "confetti":
+    case "bars":
       return { x: el.x, y: el.y, w: el.w, h: el.h };
+    case "phone":
+      return { x: el.x, y: el.y, w: el.w, h: el.w * PHONE_RATIO };
+    case "toast":
+      return { x: el.x, y: el.y, w: el.w, h: el.w * TOAST_RATIO };
+    case "product":
+      return { x: el.x, y: el.y, w: el.w, h: el.w * PRODUCT_RATIO };
+    case "marquee":
+      return { x: el.x, y: el.y, w: el.w, h: marqueeHeight(el.size) };
+    case "bubble": {
+      const g = bubbleGeom(el, m);
+      return { x: g.x, y: el.y, w: g.w, h: g.h };
+    }
+    case "ring":
+      return { x: el.cx - el.r, y: el.cy - el.r, w: el.r * 2, h: el.r * 2 };
+    case "icon": {
+      const s = el.bg ? el.size * (el.pad ?? 1.9) : el.size;
+      return { x: el.cx - s / 2, y: el.cy - s / 2, w: s, h: s };
+    }
     case "circle":
       return { x: el.cx - el.r, y: el.cy - el.r, w: el.r * 2, h: el.r * 2 };
     case "badge":
@@ -193,6 +318,9 @@ function animState(motion: Motion | undefined, t: number, still: boolean, easing
     case "zoom": s.alpha = fade; s.scale = 1.18 - 0.18 * cubic(raw); break;
     case "type": s.reveal = raw; break;
     case "wipe": s.reveal = cubic(raw); break;
+    case "words": s.reveal = raw; break;
+    case "count": s.reveal = raw; s.alpha = clamp(raw * 4); break;
+    case "grow": s.reveal = cubic(raw); s.alpha = clamp(raw * 4); break;
   }
   // Idle loops ease in as the entrance finishes
   const live = t - at;
@@ -205,7 +333,15 @@ function animState(motion: Motion | undefined, t: number, still: boolean, easing
   return s;
 }
 
-function drawText(ctx: Ctx, el: Extract<El, { type: "text" }>, m: Measure, reveal: number, typing: boolean) {
+/** "₦186,000" at 40% → "₦74,400" (for count-up numbers) */
+export function countText(text: string, p: number): string {
+  return text.replace(/\d[\d,]*/g, (n) => {
+    const v = Math.round(Number(n.replace(/,/g, "")) * p);
+    return n.includes(",") ? v.toLocaleString("en-US") : String(v);
+  });
+}
+
+function drawText(ctx: Ctx, el: Extract<El, { type: "text" }>, m: Measure, reveal: number, typing: boolean, kind: Motion["enter"] = "none") {
   const L = layoutText(el, m);
   const font = fontFor(el);
   ctx.font = font;
@@ -214,19 +350,573 @@ function drawText(ctx: Ctx, el: Extract<El, { type: "text" }>, m: Measure, revea
   ctx.textAlign = "left";
   const total = L.lines.reduce((n, l) => n + l.toks.reduce((k, tk) => k + tk.text.length, 0), 0);
   let left = typing ? Math.floor(total * reveal) : Infinity;
+  const nWords = L.lines.reduce((n, l) => n + l.toks.length, 0);
+  let wi = 0;
   L.lines.forEach((line, i) => {
     let x = el.align === "center" ? el.x + (el.w - line.w) / 2 : el.align === "right" ? el.x + el.w - line.w : el.x;
     const y = el.y + i * L.lineH + L.lineH / 2;
     for (const [n, tk] of line.toks.entries()) {
       if (left <= 0) return;
       if (n > 0 && !tk.glue) x += L.space;
-      const shown = tk.text.slice(0, left);
+      const shown = kind === "count" && reveal < 1 ? countText(tk.text, cubic(reveal)) : tk.text.slice(0, left);
       left -= tk.text.length;
       ctx.fillStyle = tk.accent && el.accent ? el.accent : el.color;
-      ctx.fillText(shown, x, y);
+      if (kind === "words" && reveal < 1) {
+        // Each word lands in turn: fades up and settles
+        const p = clamp((reveal - (wi / Math.max(1, nWords)) * 0.7) / 0.3);
+        if (p > 0) {
+          ctx.save();
+          ctx.globalAlpha *= p;
+          ctx.fillText(shown, x, y + (1 - back(p)) * el.size * 0.45);
+          ctx.restore();
+        }
+      } else ctx.fillText(shown, x, y);
+      wi++;
       x += tk.w;
     }
   });
+}
+
+/** Perceived brightness 0–1 */
+function luma(hex: string): number {
+  const h = hex.replace("#", "");
+  if (!/^[0-9a-f]{3,8}$/i.test(h)) return 0;
+  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h.slice(0, 6);
+  const n = parseInt(full, 16);
+  return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+}
+/** Ink or white, whichever reads on `bg` */
+export const onColor = (bg: string) => (luma(bg) > 0.6 ? "#09090B" : "#ffffff");
+
+function drawIcon(ctx: Ctx, name: string, cx: number, cy: number, size: number, color: string) {
+  ctx.save();
+  ctx.translate(cx - size / 2, cy - size / 2);
+  ctx.scale(size / 24, size / 24);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.stroke(iconPath2D(name));
+  ctx.restore();
+}
+
+/** One line of text, shrunk with "…" to fit maxW. `y` is the middle of the line. */
+function label(ctx: Ctx, text: string, x: number, y: number, size: number, weight: 500 | 600 | 700 | 800, font: "display" | "body", color: string, align: "left" | "center" | "right" = "left", maxW = Infinity, tracking = 0) {
+  ctx.font = fontFor({ font, weight, size });
+  (ctx as unknown as { letterSpacing: string }).letterSpacing = `${tracking}px`;
+  let s = text;
+  if (ctx.measureText(s).width > maxW) {
+    while (s.length > 1 && ctx.measureText(`${s}…`).width > maxW) s = s.slice(0, -1);
+    s = `${s.trimEnd()}…`;
+  }
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.textBaseline = "middle";
+  ctx.fillText(s, x, y);
+  (ctx as unknown as { letterSpacing: string }).letterSpacing = "0px";
+}
+
+const TILE_BG = ["#FDE2C4", "#D7F0E6", "#E5E1FB", "#FCE1E4", "#FEF3C7", "#DBEAFE"];
+const TILE_INK = ["#B45309", "#047857", "#5B21B6", "#BE123C", "#A16207", "#1D4ED8"];
+
+/** A product picture stand-in: a soft Ankara-style tile with a glyph */
+function productTile(ctx: Ctx, x: number, y: number, w: number, h: number, n: number, icon: string, u: number) {
+  const k = n % TILE_BG.length;
+  ctx.fillStyle = TILE_BG[k];
+  ctx.fillRect(x, y, w, h);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = TILE_INK[k];
+  const s = Math.max(w, h) / 4;
+  for (let yy = y - s; yy < y + h + s; yy += s)
+    for (let xx = x - s; xx < x + w + s; xx += s) {
+      ctx.beginPath();
+      ctx.moveTo(xx, yy - s * 0.3), ctx.lineTo(xx + s * 0.3, yy), ctx.lineTo(xx, yy + s * 0.3), ctx.lineTo(xx - s * 0.3, yy), ctx.closePath();
+      ctx.fill();
+    }
+  ctx.restore();
+  drawIcon(ctx, icon, x + w / 2, y + h / 2, Math.min(w, h) * 0.42, TILE_INK[k]);
+  void u;
+}
+
+const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "") || "yourbrand";
+
+const DEFAULT_ITEMS: PhoneItem[] = [
+  { name: "Ankara wrap dress", price: "₦18,500" },
+  { name: "Adire two-piece", price: "₦24,000" },
+  { name: "Leather slides", price: "₦12,500" },
+  { name: "Beaded clutch bag", price: "₦9,800" },
+];
+const DEFAULT_CHAT = [
+  { from: "customer", text: "Good afternoon, how much is the Ankara dress?" },
+  { from: "vendor", text: "Hi! Everything is on my store with prices 👇" },
+  { from: "vendor", text: "adaezestyles.dukanigeria.com" },
+  { from: "customer", text: "Ordered and paid. That was easy!" },
+] as const;
+const TILE_ICONS = ["shirt", "shirt", "bag", "bag"];
+
+/**
+ * A phone with a Duka screen, laid out on a 100-unit-wide grid so it scales
+ * with any width. The data is illustrative: sample products and amounts.
+ */
+function drawPhone(ctx: Ctx, el: PhoneEl, assets: Assets, u: number, m: Measure) {
+  const { x, y, w } = el;
+  const h = w * PHONE_RATIO;
+  const R = w * 0.15;
+  shadow(ctx, el.shadow !== false, u);
+  ctx.fillStyle = "#0b0b0f";
+  roundRect(ctx, x, y, w, h, R);
+  ctx.fill();
+  shadow(ctx, false, u);
+  ctx.strokeStyle = "#3F3F46";
+  ctx.lineWidth = w * 0.006;
+  ctx.stroke();
+  const b = w * 0.035;
+  const sx = x + b, sy = y + b, sw = w - b * 2, sh = h - b * 2;
+  const f = sw / 100;
+  const X = (v: number) => sx + v * f;
+  const Y = (v: number) => sy + v * f;
+  const ink = "#09090B", muted = "#71717A", line = "#E4E4E7";
+  const screenBg = el.screen === "chat" ? "#ECE5DD" : el.screen === "store" ? "#ffffff" : "#F7F7F8";
+
+  ctx.save();
+  roundRect(ctx, sx, sy, sw, sh, R - b);
+  ctx.clip();
+  ctx.fillStyle = screenBg;
+  ctx.fillRect(sx, sy, sw, sh);
+
+  const store = el.store?.trim() || "Adaeze Styles";
+  const items = (el.items?.length ? el.items : DEFAULT_ITEMS).slice(0, 4);
+  const rr = (vx: number, vy: number, vw: number, vh: number, r: number, fill: string, stroke?: string) => {
+    roundRect(ctx, X(vx), Y(vy), vw * f, vh * f, r * f);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 0.4 * f;
+      ctx.stroke();
+    }
+  };
+  const tx = (s: string, vx: number, vy: number, size: number, weight: 500 | 600 | 700 | 800, color: string, align: "left" | "center" | "right" = "left", maxW = 200, font: "display" | "body" = "body") =>
+    label(ctx, s, X(vx), Y(vy), size * f, weight, font, color, align, maxW * f);
+  const ic = (name: string, vx: number, vy: number, size: number, color: string) => drawIcon(ctx, name, X(vx), Y(vy), size * f, color);
+  const tile = (i: number, vx: number, vy: number, vw: number, vh: number) => {
+    const src = items[i]?.img;
+    const img = src ? assets.get(src) : undefined;
+    ctx.save();
+    roundRect(ctx, X(vx), Y(vy), vw * f, vh * f, 3 * f);
+    ctx.clip();
+    if (img) cover(ctx, img, X(vx), Y(vy), vw * f, vh * f, src);
+    else productTile(ctx, X(vx), Y(vy), vw * f, vh * f, i, TILE_ICONS[i % 4], u);
+    ctx.restore();
+  };
+  const sumItems = () => {
+    const total = items.slice(0, 2).reduce((s, it) => s + Number(it.price.replace(/[^\d]/g, "") || 0), 0);
+    return `₦${total.toLocaleString("en-US")}`;
+  };
+
+  // Status bar
+  const onHeader = el.screen === "chat";
+  tx("9:41", 9, 5.2, 3.6, 700, onHeader ? "#ffffff" : ink);
+  rr(82, 3.4, 8, 3.6, 1.2, onHeader ? "#ffffff" : ink);
+
+  switch (el.screen) {
+    case "store": {
+      ctx.beginPath();
+      ctx.arc(X(10), Y(19), 6 * f, 0, TAU);
+      ctx.fillStyle = el.accent;
+      ctx.fill();
+      tx(store.charAt(0).toUpperCase(), 10, 19.3, 6, 800, onColor(el.accent), "center", 20, "display");
+      tx(store, 19, 16.5, 4.6, 800, ink, "left", 62, "display");
+      tx(`${slugify(store)}.dukanigeria.com`, 19, 22.5, 3.1, 600, muted, "left", 62);
+      ic("cart", 90, 19, 6, ink);
+      rr(5, 29, 90, 9, 4.5, "#F4F4F5");
+      ic("search", 11, 33.5, 4, muted);
+      tx("Search products", 16, 33.5, 3.3, 600, muted);
+      // Banner
+      roundRect(ctx, X(5), Y(42), 90 * f, 28 * f, 4 * f);
+      ctx.fillStyle = paintStyle(ctx, { from: el.accent, to: "#09090B", angle: 20 }, X(5), Y(42), 90 * f, 28 * f);
+      ctx.fill();
+      tx("New collection", 10, 51, 5.4, 800, "#ffffff", "left", 60, "display");
+      tx("Fresh styles every week", 10, 57.5, 3.2, 600, "rgba(255,255,255,0.85)", "left", 60);
+      rr(10, 61.5, 20, 5.6, 2.8, "#ffffff");
+      tx("Shop now", 20, 64.4, 2.7, 800, ink, "center");
+      ic("bag", 82, 56, 14, "rgba(255,255,255,0.55)");
+      // Chips
+      let cx = 5;
+      ["All", "New in", "Dresses", "Bags"].forEach((c, i) => {
+        ctx.font = fontFor({ font: "body", weight: 700, size: 3.2 * f });
+        const cw = ctx.measureText(c).width / f + 6;
+        rr(cx, 74, cw, 7, 3.5, i === 0 ? ink : "#F4F4F5");
+        tx(c, cx + cw / 2, 77.6, 3.2, 700, i === 0 ? "#ffffff" : ink, "center");
+        cx += cw + 2.2;
+      });
+      // Products
+      items.forEach((it, i) => {
+        const vx = 5 + (i % 2) * 46.5, vy = 86 + Math.floor(i / 2) * 58;
+        tile(i, vx, vy, 43.5, 40);
+        ctx.beginPath();
+        ctx.arc(X(vx + 38.5), Y(vy + 5), 3.2 * f, 0, TAU);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        ic("heart", vx + 38.5, vy + 5.1, 3.4, ink);
+        tx(it.name, vx + 0.5, vy + 45, 3.3, 700, muted, "left", 43);
+        tx(it.price, vx + 0.5, vy + 51, 4.2, 800, ink, "left", 43, "display");
+      });
+      rr(5, sh / f - 20, 90, 12, 6, ink);
+      ic("bag", 13, sh / f - 14, 4.5, "#ffffff");
+      tx("View cart · 2 items", 19, sh / f - 14, 3.5, 800, "#ffffff", "left", 45);
+      tx(sumItems(), 91, sh / f - 14, 3.8, 800, el.accent, "right", 30, "display");
+      break;
+    }
+    case "checkout": {
+      tx("Checkout", 6, 17, 6, 800, ink, "left", 60, "display");
+      ic("lock", 80, 17, 3.6, "#15803D");
+      tx("Secure", 84, 17, 3.1, 700, "#15803D");
+      items.slice(0, 2).forEach((it, i) => {
+        const vy = 25 + i * 22;
+        rr(5, vy, 90, 19, 3.5, "#ffffff", line);
+        tile(i, 8, vy + 2.5, 14, 14);
+        tx(it.name, 26, vy + 7, 3.6, 700, ink, "left", 45);
+        tx("Qty 1", 26, vy + 12.5, 3, 600, muted);
+        tx(it.price, 91, vy + 9.5, 3.8, 800, ink, "right", 30, "display");
+      });
+      const total = sumItems();
+      [["Subtotal", total], ["Delivery", "Set by seller"]].forEach(([k, v], i) => {
+        tx(k, 6, 75 + i * 7, 3.3, 600, muted);
+        tx(v, 94, 75 + i * 7, 3.3, 700, ink, "right");
+      });
+      ctx.fillStyle = line;
+      ctx.fillRect(X(6), Y(86.5), 88 * f, 0.4 * f);
+      tx("Total", 6, 92, 4.4, 800, ink);
+      tx(total, 94, 92, 5.2, 800, ink, "right", 40, "display");
+      tx("PAY WITH", 6, 102, 2.9, 800, muted, "left", 60);
+      const opts: [string, string][] = [["card", "Card"], ["bank", "Bank transfer"], ["phone", "USSD"], ["truck", "Pay on delivery"]];
+      opts.forEach(([icon, name], i) => {
+        const vy = 106 + i * 15;
+        const on = i === 0;
+        rr(5, vy, 90, 12.5, 3.5, on ? withAlpha(el.accent.startsWith("#") ? el.accent : "#F6921E", 0.1) : "#ffffff", on ? el.accent : line);
+        ic(icon, 12, vy + 6.25, 4.4, ink);
+        tx(name, 18, vy + 6.25, 3.5, 700, ink);
+        ctx.beginPath();
+        ctx.arc(X(88), Y(vy + 6.25), 2.4 * f, 0, TAU);
+        ctx.strokeStyle = on ? el.accent : "#A1A1AA";
+        ctx.lineWidth = 0.6 * f;
+        ctx.stroke();
+        if (on) {
+          ctx.beginPath();
+          ctx.arc(X(88), Y(vy + 6.25), 1.3 * f, 0, TAU);
+          ctx.fillStyle = el.accent;
+          ctx.fill();
+        }
+      });
+      rr(5, 172, 90, 13, 6.5, el.accent);
+      tx(`Pay ${total}`, 50, 178.5, 4.2, 800, onColor(el.accent), "center", 80, "display");
+      ic("lock", 30.5, 192, 3, muted);
+      tx("Duka Pay · secured by Paystack", 33.5, 192, 2.9, 600, muted, "left", 64);
+      break;
+    }
+    case "orders": {
+      tx("Good morning, Ada", 6, 16, 4.8, 800, ink, "left", 70, "display");
+      tx(`${store} · today`, 6, 22, 3.1, 600, muted, "left", 70);
+      ic("bell", 90, 17, 5, ink);
+      roundRect(ctx, X(5), Y(28), 90 * f, 46 * f, 5 * f);
+      ctx.fillStyle = paintStyle(ctx, { from: "#18181B", to: "#09090B", angle: 135 }, X(5), Y(28), 90 * f, 46 * f);
+      ctx.fill();
+      tx("Today's sales", 10, 36, 3.2, 600, "rgba(255,255,255,0.65)");
+      tx("₦186,500", 10, 45, 8, 800, "#ffffff", "left", 48, "display");
+      rr(10, 52, 22, 6.5, 3.25, el.accent);
+      tx("12 orders", 21, 55.3, 2.8, 800, onColor(el.accent), "center");
+      [0.35, 0.5, 0.42, 0.7, 0.55, 0.85, 1].forEach((v, i) => {
+        const bh = v * 30;
+        rr(56 + i * 5.2, 68 - bh, 3.6, bh, 1.5, i === 6 ? el.accent : "rgba(255,255,255,0.22)");
+      });
+      [["Orders", "12", "bag"], ["Visitors", "348", "users"]].forEach(([k, v, icon], i) => {
+        const vx = 5 + i * 46.5;
+        rr(vx, 79, 43.5, 21, 4, "#ffffff", line);
+        ic(icon, vx + 6.5, 85, 3.8, muted);
+        tx(k, vx + 10.5, 85, 3, 600, muted);
+        tx(v, vx + 4.5, 94, 5.4, 800, ink, "left", 35, "display");
+      });
+      tx("Recent orders", 6, 108, 4.2, 800, ink, "left", 60, "display");
+      const rows: [string, string, string, string, string][] = [
+        ["Tolu A.", items[0]?.name ?? "Order", items[0]?.price ?? "", "Paid", "#15803D"],
+        ["Chinedu O.", items[1]?.name ?? "Order", items[1]?.price ?? "", "Shipped", "#1D4ED8"],
+        ["Aisha B.", items[2]?.name ?? "Order", items[2]?.price ?? "", "New", "#B45309"],
+        ["Efe M.", items[3]?.name ?? "Order", items[3]?.price ?? "", "Delivered", "#15803D"],
+      ];
+      rows.forEach(([who, what, amt, st, c], i) => {
+        const vy = 114 + i * 19;
+        rr(5, vy, 90, 16.5, 3.5, "#ffffff", line);
+        ctx.beginPath();
+        ctx.arc(X(12), Y(vy + 8.25), 4.2 * f, 0, TAU);
+        ctx.fillStyle = TILE_BG[i];
+        ctx.fill();
+        tx(who.charAt(0), 12, vy + 8.4, 3.6, 800, TILE_INK[i], "center");
+        tx(who, 19, vy + 5.6, 3.3, 800, ink, "left", 36);
+        tx(what, 19, vy + 11, 2.8, 600, muted, "left", 36);
+        tx(amt, 91, vy + 5.6, 3.4, 800, ink, "right", 30, "display");
+        ctx.font = fontFor({ font: "body", weight: 800, size: 2.6 * f });
+        const pw = ctx.measureText(st).width / f + 4;
+        rr(91 - pw, vy + 8.8, pw, 5, 2.5, withAlpha(c, 0.12));
+        tx(st, 91 - pw / 2, vy + 11.4, 2.6, 800, c, "center");
+      });
+      break;
+    }
+    case "chat": {
+      ctx.fillStyle = "#075E54";
+      ctx.fillRect(sx, sy, sw, 27 * f);
+      tx("9:41", 9, 5.2, 3.6, 700, "#ffffff");
+      ic("x", 7, 18, 3.4, "#ffffff");
+      ctx.beginPath();
+      ctx.arc(X(17), Y(18), 5 * f, 0, TAU);
+      ctx.fillStyle = el.accent;
+      ctx.fill();
+      tx(store.charAt(0).toUpperCase(), 17, 18.3, 4.6, 800, onColor(el.accent), "center", 10, "display");
+      tx(store, 25, 15.8, 4, 800, "#ffffff", "left", 55);
+      tx("online", 25, 21, 2.9, 600, "rgba(255,255,255,0.75)");
+      let vy = 34;
+      for (const msg of (el.chat?.length ? el.chat : DEFAULT_CHAT).slice(0, 7)) {
+        const bub = { type: "bubble" as const, x: X(4), y: Y(vy), w: 92 * f, text: msg.text, side: msg.from === "vendor" ? ("right" as const) : ("left" as const), size: 3.4 * f, bg: msg.from === "vendor" ? "#DCF8C6" : "#ffffff", color: ink };
+        const g = bubbleGeom(bub, m);
+        if (Y(vy) + g.h > sy + sh - 22 * f) break;
+        const r = bub.size * 0.7;
+        roundRect(ctx, g.x, bub.y, g.w, g.h, bub.side === "right" ? [r, f, r, r] : [f, r, r, r]);
+        ctx.fillStyle = bub.bg;
+        ctx.fill();
+        drawText(ctx, { type: "text", x: g.x + g.pad, y: bub.y + g.pad * 0.65, w: g.w - g.pad * 2, text: msg.text, size: bub.size, font: "body", weight: 600, color: ink, lineHeight: 1.3 }, m, 1, false);
+        vy += g.h / f + 3;
+      }
+      rr(4, sh / f - 17, 76, 11, 5.5, "#ffffff");
+      tx("Message", 10, sh / f - 11.5, 3.3, 600, muted);
+      ctx.beginPath();
+      ctx.arc(X(89), Y(sh / f - 11.5), 5.5 * f, 0, TAU);
+      ctx.fillStyle = "#128C7E";
+      ctx.fill();
+      ic("send", 89, sh / f - 11.5, 4.4, "#ffffff");
+      break;
+    }
+  }
+  // Home indicator
+  rr(35, sh / f - 3.2, 30, 1.2, 0.6, el.screen === "chat" ? "#00000055" : "#09090B66");
+  ctx.restore();
+  // Dynamic island
+  roundRect(ctx, x + w / 2 - w * 0.14, y + b + w * 0.02, w * 0.28, w * 0.075, w * 0.0375);
+  ctx.fillStyle = "#0b0b0f";
+  ctx.fill();
+}
+
+/* ───────────── decorations ───────────── */
+
+/** Points around a star: n tips at ro, valleys at ri */
+function starPath(ctx: Ctx, cx: number, cy: number, ro: number, ri: number, n: number, rot = -Math.PI / 2) {
+  ctx.beginPath();
+  for (let k = 0; k < n * 2; k++) {
+    const a = rot + (k * Math.PI) / n;
+    const r = k % 2 ? ri : ro;
+    if (k) ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    else ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+  }
+  ctx.closePath();
+}
+
+/** A wavy-edged circle (a seal) */
+function sealPath(ctx: Ctx, cx: number, cy: number, r: number, waves = 22, depth = 0.06) {
+  ctx.beginPath();
+  for (let k = 0; k <= 180; k++) {
+    const a = (k / 180) * TAU;
+    const rr = r * (1 - depth + depth * Math.cos(a * waves));
+    if (k) ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    else ctx.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+  }
+  ctx.closePath();
+}
+
+function drawDeco(ctx: Ctx, el: DecoEl, u: number) {
+  const { x, y, w, h, color } = el;
+  const c2 = el.color2 ?? color;
+  const r = rng(el.seed ?? 7);
+  const cx = x + w / 2, cy = y + h / 2;
+  const lw = el.line ?? Math.max(3 * u, Math.min(w, h) * 0.12);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  switch (el.kind) {
+    case "blob": {
+      const n = 7;
+      const pts = Array.from({ length: n }, (_, k) => {
+        const a = (k / n) * TAU + r() * 0.3;
+        const k2 = 0.8 + r() * 0.2;
+        return [cx + Math.cos(a) * (w / 2) * k2, cy + Math.sin(a) * (h / 2) * k2];
+      });
+      ctx.beginPath();
+      const mid = (i: number) => [(pts[i][0] + pts[(i + 1) % n][0]) / 2, (pts[i][1] + pts[(i + 1) % n][1]) / 2];
+      const s0 = mid(n - 1);
+      ctx.moveTo(s0[0], s0[1]);
+      for (let i = 0; i < n; i++) {
+        const md = mid(i);
+        ctx.quadraticCurveTo(pts[i][0], pts[i][1], md[0], md[1]);
+      }
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      break;
+    }
+    case "rays": {
+      const n = 18;
+      const R = Math.max(w, h) / 2;
+      ctx.fillStyle = color;
+      for (let k = 0; k < n; k++) {
+        const a0 = (k / n) * TAU, a1 = a0 + TAU / n / 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, R, a0, a1);
+        ctx.closePath();
+        ctx.fill();
+      }
+      break;
+    }
+    case "squiggle":
+    case "zigzag": {
+      const waves = Math.max(2, Math.round(w / (h * 1.6)));
+      const amp = (h - lw) / 2;
+      ctx.beginPath();
+      for (let k = 0; k <= waves * 24; k++) {
+        const p = k / (waves * 24);
+        const ph = p * waves * TAU;
+        const v = el.kind === "zigzag" ? (2 / Math.PI) * Math.asin(Math.sin(ph)) : Math.sin(ph);
+        const px = x + lw / 2 + p * (w - lw), py = cy + v * amp;
+        if (k) ctx.lineTo(px, py);
+        else ctx.moveTo(px, py);
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lw;
+      ctx.stroke();
+      break;
+    }
+    case "arrow": {
+      const l = el.line ?? Math.max(4 * u, Math.min(w, h) * 0.06);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = l;
+      ctx.beginPath();
+      ctx.moveTo(x + l, y + h - l);
+      ctx.bezierCurveTo(x + w * 0.15, y + h * 0.2, x + w * 0.6, y + h * 0.95, x + w - l * 2, y + l * 2);
+      ctx.stroke();
+      // Head, pointing along the curve's end
+      const ex = x + w - l * 2, ey = y + l * 2;
+      const a = Math.atan2(ey - (y + h * 0.95), ex - (x + w * 0.6));
+      const hs = Math.min(w, h) * 0.22;
+      ctx.beginPath();
+      ctx.moveTo(ex - Math.cos(a - 0.5) * hs, ey - Math.sin(a - 0.5) * hs);
+      ctx.lineTo(ex, ey);
+      ctx.lineTo(ex - Math.cos(a + 0.5) * hs, ey - Math.sin(a + 0.5) * hs);
+      ctx.stroke();
+      break;
+    }
+    case "sparkles":
+    case "stars":
+    case "plus": {
+      const n = el.kind === "sparkles" ? 3 : 5;
+      const base = Math.min(w, h);
+      for (let k = 0; k < n; k++) {
+        const s = base * (k === 0 ? 0.42 : 0.14 + r() * 0.16);
+        const px = k === 0 ? x + w * 0.42 : x + s + r() * (w - s * 2);
+        const py = k === 0 ? y + h * 0.55 : y + s + r() * (h - s * 2);
+        ctx.fillStyle = k % 2 ? c2 : color;
+        ctx.strokeStyle = k % 2 ? c2 : color;
+        if (el.kind === "plus") {
+          ctx.lineWidth = s * 0.3;
+          ctx.beginPath();
+          ctx.moveTo(px - s / 2, py);
+          ctx.lineTo(px + s / 2, py);
+          ctx.moveTo(px, py - s / 2);
+          ctx.lineTo(px, py + s / 2);
+          ctx.stroke();
+        } else {
+          starPath(ctx, px, py, s / 2, el.kind === "sparkles" ? s * 0.13 : s * 0.2, el.kind === "sparkles" ? 4 : 5);
+          ctx.fill();
+        }
+      }
+      break;
+    }
+    case "dots": {
+      const d = el.line ?? 5 * u;
+      const gap = d * 4.2;
+      ctx.fillStyle = color;
+      for (let py = y + d; py <= y + h - d; py += gap)
+        for (let px = x + d; px <= x + w - d; px += gap) {
+          ctx.beginPath();
+          ctx.arc(px, py, d, 0, TAU);
+          ctx.fill();
+        }
+      break;
+    }
+    case "halftone": {
+      const R = Math.min(w, h) / 2;
+      const gap = R / 7;
+      ctx.fillStyle = color;
+      for (let py = cy - R; py <= cy + R; py += gap)
+        for (let px = cx - R; px <= cx + R; px += gap) {
+          const d = Math.hypot(px - cx, py - cy) / R;
+          if (d > 1) continue;
+          ctx.beginPath();
+          ctx.arc(px, py, gap * 0.42 * (1 - d * 0.8), 0, TAU);
+          ctx.fill();
+        }
+      break;
+    }
+    case "rings": {
+      const R = Math.min(w, h) / 2;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = el.line ?? Math.max(2 * u, R * 0.035);
+      for (const k of [1, 0.72, 0.44]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * k - ctx.lineWidth, 0, TAU);
+        ctx.stroke();
+      }
+      break;
+    }
+    case "underline": {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = el.line ?? h * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(x + ctx.lineWidth / 2, y + h * 0.65);
+      ctx.quadraticCurveTo(cx, y + h * 0.2, x + w - ctx.lineWidth / 2, y + h * 0.45);
+      ctx.stroke();
+      break;
+    }
+    case "wave": {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x, y + h * 0.35);
+      const n = 3;
+      for (let k = 0; k < n; k++) {
+        const x0 = x + (w / n) * k, x1 = x0 + w / n;
+        ctx.bezierCurveTo(x0 + (w / n) * 0.35, y, x1 - (w / n) * 0.35, y + h * 0.7, x1, y + h * 0.35);
+      }
+      ctx.lineTo(x + w, y + h);
+      ctx.lineTo(x, y + h);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+    case "corners": {
+      const L = Math.min(w, h) * 0.14;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = el.line ?? 5 * u;
+      ctx.lineCap = "square";
+      ctx.beginPath();
+      for (const [px, py, sx, sy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) {
+        ctx.moveTo(px, py + sy * L);
+        ctx.lineTo(px, py);
+        ctx.lineTo(px + sx * L, py);
+      }
+      ctx.stroke();
+      break;
+    }
+  }
 }
 
 function drawElement(ctx: Ctx, el: El, t: number, still: boolean, design: Design, assets: Assets, u: number) {
@@ -249,7 +939,18 @@ function drawElement(ctx: Ctx, el: El, t: number, still: boolean, design: Design
   }
 
   switch (el.type) {
+    case "clip":
+      drawClip(ctx, el.name, b.x, b.y, el.size, el.colors, el.flip);
+      break;
+    case "deco":
+      drawDeco(ctx, el, u);
+      break;
     case "rect":
+      if (el.hard) {
+        ctx.fillStyle = el.hard.color;
+        roundRect(ctx, el.x + el.hard.dx, el.y + el.hard.dy, el.w, el.h, el.radius ?? 0);
+        ctx.fill();
+      }
       shadow(ctx, Boolean(el.shadow), u);
       ctx.fillStyle = paintStyle(ctx, el.fill, el.x, el.y, el.w, el.h);
       roundRect(ctx, el.x, el.y, el.w, el.h, el.radius ?? 0);
@@ -277,7 +978,7 @@ function drawElement(ctx: Ctx, el: El, t: number, still: boolean, design: Design
       }
       break;
     case "text":
-      drawText(ctx, el, m, a.reveal, a.kind === "type");
+      drawText(ctx, el, m, a.reveal, a.kind === "type", a.kind);
       break;
     case "image": {
       const img = assets.get(el.src);
@@ -292,7 +993,10 @@ function drawElement(ctx: Ctx, el: El, t: number, still: boolean, design: Design
       ctx.save();
       roundRect(ctx, el.x, el.y, el.w, el.h, r);
       ctx.clip();
-      if (img) cover(ctx, img, el.x, el.y, el.w, el.h, el.src);
+      if (img && el.fit === "contain") {
+        const k = Math.min(el.w / img.width, el.h / img.height);
+        ctx.drawImage(img, el.x + (el.w - img.width * k) / 2, el.y + (el.h - img.height * k) / 2, img.width * k, img.height * k);
+      } else if (img) cover(ctx, img, el.x, el.y, el.w, el.h, el.src);
       else {
         ctx.fillStyle = "rgba(127,127,127,0.25)";
         ctx.fillRect(el.x, el.y, el.w, el.h);
@@ -330,7 +1034,17 @@ function drawElement(ctx: Ctx, el: El, t: number, still: boolean, design: Design
     case "pill": {
       const s = pillSize(el, m);
       ctx.fillStyle = el.bg;
-      roundRect(ctx, b.x, el.y, s.w, s.h, s.h / 2);
+      if (el.shape === "ribbon") {
+        const tl = s.h * 0.42;
+        ctx.beginPath();
+        ctx.moveTo(b.x - tl, el.y);
+        ctx.lineTo(b.x + s.w + tl, el.y);
+        ctx.lineTo(b.x + s.w + tl * 0.45, el.y + s.h / 2);
+        ctx.lineTo(b.x + s.w + tl, el.y + s.h);
+        ctx.lineTo(b.x - tl, el.y + s.h);
+        ctx.lineTo(b.x - tl * 0.55, el.y + s.h / 2);
+        ctx.closePath();
+      } else roundRect(ctx, b.x, el.y, s.w, s.h, el.shape === "square" ? s.h * 0.16 : s.h / 2);
       ctx.fill();
       ctx.font = s.font;
       (ctx as unknown as { letterSpacing: string }).letterSpacing = "0px";
@@ -341,8 +1055,12 @@ function drawElement(ctx: Ctx, el: El, t: number, still: boolean, design: Design
       break;
     }
     case "badge": {
-      ctx.beginPath();
-      ctx.arc(el.cx, el.cy, el.r, 0, TAU);
+      if (el.shape === "burst") starPath(ctx, el.cx, el.cy, el.r * 1.08, el.r * 0.9, 16);
+      else if (el.shape === "seal") sealPath(ctx, el.cx, el.cy, el.r * 1.04);
+      else {
+        ctx.beginPath();
+        ctx.arc(el.cx, el.cy, el.r, 0, TAU);
+      }
       ctx.fillStyle = el.bg;
       ctx.fill();
       // A dashed inner ring, like a sticker
@@ -363,6 +1081,161 @@ function drawElement(ctx: Ctx, el: El, t: number, still: boolean, design: Design
       if (el.sub) {
         ctx.font = fontFor({ font: "body", weight: 700, size: el.r * 0.19 });
         ctx.fillText(el.sub.toUpperCase(), el.cx, el.cy + el.r * 0.32);
+      }
+      break;
+    }
+    case "icon": {
+      if (el.bg) {
+        const s = el.size * (el.pad ?? 1.9);
+        ctx.fillStyle = el.bg;
+        if (el.shape === "square") roundRect(ctx, el.cx - s / 2, el.cy - s / 2, s, s, s * 0.28);
+        else {
+          ctx.beginPath();
+          ctx.arc(el.cx, el.cy, s / 2, 0, TAU);
+        }
+        ctx.fill();
+      }
+      drawIcon(ctx, el.name, el.cx, el.cy, el.size, el.color);
+      break;
+    }
+    case "phone":
+      drawPhone(ctx, el, assets, u, m);
+      break;
+    case "toast": {
+      const h = el.w * TOAST_RATIO;
+      shadow(ctx, true, u * 0.6);
+      ctx.fillStyle = el.dark ? "rgba(24,24,27,0.94)" : "rgba(255,255,255,0.97)";
+      roundRect(ctx, el.x, el.y, el.w, h, h * 0.26);
+      ctx.fill();
+      shadow(ctx, false, u);
+      const s = h * 0.6, ix = el.x + h * 0.2, iy = el.y + h * 0.2;
+      ctx.fillStyle = el.accent;
+      roundRect(ctx, ix, iy, s, s, s * 0.26);
+      ctx.fill();
+      drawIcon(ctx, el.icon, ix + s / 2, iy + s / 2, s * 0.55, onColor(el.accent));
+      const tx = ix + s + h * 0.18, tw = el.x + el.w - tx - h * 0.2;
+      const ink = el.dark ? "#ffffff" : "#09090B", muted = el.dark ? "#A1A1AA" : "#71717A";
+      label(ctx, "DUKA", tx, el.y + h * 0.27, h * 0.12, 800, "body", muted, "left", tw * 0.6, h * 0.02);
+      if (el.time) label(ctx, el.time, tx + tw, el.y + h * 0.27, h * 0.12, 600, "body", muted, "right");
+      label(ctx, el.title, tx, el.y + h * 0.5, h * 0.18, 800, "body", ink, "left", tw);
+      label(ctx, el.sub, tx, el.y + h * 0.74, h * 0.15, 500, "body", muted, "left", tw);
+      break;
+    }
+    case "bubble": {
+      const g = bubbleGeom(el, m);
+      const r = el.size * 0.7;
+      ctx.fillStyle = el.bg;
+      shadow(ctx, true, u * 0.25);
+      roundRect(ctx, g.x, el.y, g.w, g.h, el.side === "right" ? [r, 4 * u, r, r] : [4 * u, r, r, r]);
+      ctx.fill();
+      shadow(ctx, false, u);
+      drawText(ctx, { type: "text", x: g.x + g.pad, y: el.y + g.pad * 0.65, w: g.w - g.pad * 2, text: el.text, size: el.size, font: "body", weight: 600, color: el.color, lineHeight: 1.3 }, m, 1, false);
+      if (el.time) label(ctx, el.time, g.x + g.w - g.pad * 0.7, el.y + g.h - el.size * 0.55, el.size * 0.6, 600, "body", withAlpha(el.color.startsWith("#") ? el.color : "#000000", 0.55), "right");
+      break;
+    }
+    case "bars": {
+      const n = Math.max(1, el.values.length);
+      const labelH = el.labels?.length ? Math.min(el.h * 0.14, 40 * u) : 0;
+      const gap = (el.w / n) * 0.3;
+      const bw = (el.w - gap * (n - 1)) / n;
+      const max = Math.max(...el.values, 1);
+      const area = el.h - labelH;
+      el.values.forEach((v, i) => {
+        const bx = el.x + i * (bw + gap);
+        if (el.track) {
+          ctx.fillStyle = el.track;
+          roundRect(ctx, bx, el.y, bw, area, bw * 0.22);
+          ctx.fill();
+        }
+        const bh = Math.max(bw * 0.3, (v / max) * area) * a.reveal;
+        ctx.fillStyle = i === el.highlight && el.hi ? el.hi : el.color;
+        roundRect(ctx, bx, el.y + area - bh, bw, bh, Math.min(bw * 0.22, bh / 2));
+        ctx.fill();
+        const lb = el.labels?.[i];
+        if (lb) label(ctx, lb, bx + bw / 2, el.y + area + labelH * 0.62, labelH * 0.62, 700, "body", el.labelColor ?? el.color, "center");
+      });
+      break;
+    }
+    case "ring": {
+      ctx.lineWidth = el.width;
+      ctx.lineCap = "round";
+      ctx.strokeStyle = el.track;
+      ctx.beginPath();
+      ctx.arc(el.cx, el.cy, el.r, 0, TAU);
+      ctx.stroke();
+      ctx.strokeStyle = el.color;
+      ctx.beginPath();
+      ctx.arc(el.cx, el.cy, el.r, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(el.value) * a.reveal);
+      ctx.stroke();
+      if (el.label) label(ctx, a.reveal < 1 ? countText(el.label, a.reveal) : el.label, el.cx, el.cy, el.r * 0.5, 800, "display", el.labelColor ?? el.color, "center", el.r * 1.6);
+      break;
+    }
+    case "product": {
+      const w = el.w, h = w * PRODUCT_RATIO;
+      shadow(ctx, el.shadow !== false, u * 0.7);
+      ctx.fillStyle = el.bg;
+      roundRect(ctx, el.x, el.y, w, h, w * 0.07);
+      ctx.fill();
+      shadow(ctx, false, u);
+      const ix = el.x + w * 0.05, iy = el.y + w * 0.05, iw = w * 0.9, ih = w * 0.86;
+      const img = el.src ? assets.get(el.src) : undefined;
+      ctx.save();
+      roundRect(ctx, ix, iy, iw, ih, w * 0.05);
+      ctx.clip();
+      if (img) cover(ctx, img, ix, iy, iw, ih, el.src ?? undefined);
+      else productTile(ctx, ix, iy, iw, ih, 0, "bag", u);
+      ctx.restore();
+      if (el.tag) {
+        const fs = w * 0.05;
+        const tw = m(el.tag.toUpperCase(), fontFor({ font: "body", weight: 800, size: fs })) + fs * 1.6;
+        ctx.fillStyle = el.accent;
+        roundRect(ctx, ix + w * 0.04, iy + w * 0.04, tw, fs * 2, fs);
+        ctx.fill();
+        label(ctx, el.tag.toUpperCase(), ix + w * 0.04 + tw / 2, iy + w * 0.04 + fs, fs, 800, "body", el.onAccent, "center");
+      }
+      label(ctx, el.name, ix, el.y + w * 1.0, w * 0.068, 700, "body", el.muted, "left", iw);
+      label(ctx, el.price, ix, el.y + w * 1.1, w * 0.095, 800, "display", el.ink, "left", iw);
+      if (el.was) {
+        ctx.font = fontFor({ font: "display", weight: 800, size: w * 0.095 });
+        const pw = ctx.measureText(el.price).width;
+        const wx = ix + pw + w * 0.04;
+        label(ctx, el.was, wx, el.y + w * 1.11, w * 0.06, 600, "body", el.muted, "left");
+        ctx.font = fontFor({ font: "body", weight: 600, size: w * 0.06 });
+        const ww = ctx.measureText(el.was).width;
+        ctx.strokeStyle = el.muted;
+        ctx.lineWidth = Math.max(1, w * 0.006);
+        ctx.beginPath();
+        ctx.moveTo(wx, el.y + w * 1.11);
+        ctx.lineTo(wx + ww, el.y + w * 1.11);
+        ctx.stroke();
+      }
+      const by = el.y + w * 1.2, bh = w * 0.17;
+      ctx.fillStyle = el.accent;
+      roundRect(ctx, ix, by, iw, bh, bh / 2);
+      ctx.fill();
+      label(ctx, "Add to cart", ix + iw / 2, by + bh / 2, w * 0.062, 800, "body", el.onAccent, "center");
+      break;
+    }
+    case "marquee": {
+      const h = marqueeHeight(el.size);
+      const font = fontFor({ font: "display", weight: 800, size: el.size });
+      ctx.font = font;
+      const gap = el.size * 0.5;
+      const widths = el.items.map((it) => ctx.measureText(it).width + el.size * 1.8);
+      const L = widths.reduce((a2, b2) => a2 + b2 + gap, 0);
+      if (L <= 0) break;
+      const off = still ? 0 : (((t * el.speed) % L) + L) % L;
+      let x = el.x - off;
+      let i = 0;
+      while (x < el.x + el.w) {
+        const k = i % el.items.length;
+        ctx.fillStyle = el.bg;
+        roundRect(ctx, x, el.y, widths[k], h, h / 2);
+        ctx.fill();
+        label(ctx, el.items[k], x + widths[k] / 2, el.y + h / 2, el.size, 800, "display", el.color, "center");
+        x += widths[k] + gap;
+        i++;
+        if (i > 400) break;
       }
       break;
     }
@@ -431,22 +1304,125 @@ export function drawFrame(ctx: Ctx, design: Design, assets: Assets, t: number, o
   const into = local - (scene.duration - TRANSITION);
   if (next && into > 0 && scene.transition !== "cut") {
     const p = cubic(clamp(into / TRANSITION));
-    if (scene.transition === "slide") {
+    const both = (a: () => void, b: () => void) => {
       ctx.save();
-      ctx.translate(-W * p, 0);
+      a();
       drawScene(ctx, scene, local, false, design, assets);
       ctx.restore();
       ctx.save();
-      ctx.translate(W * (1 - p), 0);
+      b();
       drawScene(ctx, next, 0, false, design, assets);
       ctx.restore();
-    } else {
-      drawScene(ctx, scene, local, false, design, assets);
-      ctx.globalAlpha = p;
-      drawScene(ctx, next, 0, false, design, assets);
+    };
+    const scaleAt = (s: number) => {
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(s, s);
+      ctx.translate(-W / 2, -H / 2);
+    };
+    switch (scene.transition) {
+      case "slide":
+        both(() => ctx.translate(-W * p, 0), () => ctx.translate(W * (1 - p), 0));
+        break;
+      case "push":
+        both(() => ctx.translate(0, -H * p), () => ctx.translate(0, H * (1 - p)));
+        break;
+      case "zoom":
+        both(() => scaleAt(1 + 0.2 * p), () => {
+          ctx.globalAlpha = p;
+          scaleAt(1.14 - 0.14 * p);
+        });
+        break;
+      case "wipe": {
+        const e = -H * 0.35 + (W + H * 0.7) * p;
+        both(() => undefined, () => {
+          ctx.beginPath();
+          ctx.moveTo(0, 0), ctx.lineTo(e + H * 0.35, 0), ctx.lineTo(e - H * 0.35, H), ctx.lineTo(0, H), ctx.closePath();
+          ctx.clip();
+        });
+        break;
+      }
+      case "circle":
+        both(() => undefined, () => {
+          ctx.beginPath();
+          ctx.arc(W / 2, H / 2, Math.max(1, Math.hypot(W, H) * 0.5 * p), 0, TAU);
+          ctx.clip();
+        });
+        break;
+      default:
+        both(() => undefined, () => (ctx.globalAlpha = p));
     }
   } else {
     drawScene(ctx, scene, local, false, design, assets);
   }
+  if (design.captions && scene.vo) drawCaptions(ctx, design, scene, local);
+  ctx.restore();
+}
+
+/** Splits a voice-over line into short caption chunks (up to 4 words, breaking at punctuation). */
+export function captionChunks(vo: string): string[][] {
+  const words = vo.replace(/\*/g, "").split(/\s+/).filter(Boolean);
+  const out: string[][] = [];
+  let cur: string[] = [];
+  for (const w of words) {
+    cur.push(w);
+    if (cur.length >= 4 || (cur.length >= 2 && /[.,!?;:]$/.test(w))) {
+      out.push(cur);
+      cur = [];
+    }
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
+/** TikTok-style captions: the line a few words at a time, the spoken word highlighted. */
+function drawCaptions(ctx: Ctx, design: Design, scene: Scene, local: number) {
+  const cap = design.captions!;
+  const chunks = captionChunks(scene.vo ?? "");
+  const n = chunks.reduce((a, c) => a + c.length, 0);
+  if (!n) return;
+  const start = 0.25, end = Math.max(start + 0.6, scene.duration - 0.45);
+  if (local < start) return;
+  const per = (end - start) / n;
+  const wi = Math.min(n - 1, Math.floor((local - start) / per));
+  let acc = 0, ci = 0;
+  while (ci < chunks.length && acc + chunks[ci].length <= wi) acc += chunks[ci++].length;
+  const chunk = chunks[Math.min(ci, chunks.length - 1)];
+  const inChunk = wi - acc;
+  const since = local - start - acc * per;
+  const { width: W, height: H } = design;
+  const u = Math.min(W, H) / 1080;
+  let size = 58 * u;
+  const m = measurer(ctx);
+  const font = () => fontFor({ font: "display", weight: 800, size });
+  const words = chunk.map((w) => w.toUpperCase());
+  let space = m(" ", font());
+  let widths = words.map((w) => m(w, font()));
+  let total = widths.reduce((a, b) => a + b, 0) + space * (words.length - 1);
+  if (total > W * 0.84) {
+    size *= (W * 0.84) / total;
+    space = m(" ", font());
+    widths = words.map((w) => m(w, font()));
+    total = widths.reduce((a, b) => a + b, 0) + space * (words.length - 1);
+  }
+  const pop = 0.92 + 0.08 * back(clamp(since / 0.18));
+  const cy = H * cap.y;
+  ctx.save();
+  ctx.translate(W / 2, cy);
+  ctx.scale(pop, pop);
+  ctx.translate(-W / 2, -cy);
+  const padX = size * 0.6, bh = size * 1.6;
+  ctx.fillStyle = cap.bg;
+  roundRect(ctx, W / 2 - total / 2 - padX, cy - bh / 2, total + padX * 2, bh, bh * 0.3);
+  ctx.fill();
+  ctx.font = font();
+  (ctx as unknown as { letterSpacing: string }).letterSpacing = "0px";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  let x = W / 2 - total / 2;
+  words.forEach((w, i) => {
+    ctx.fillStyle = i === inChunk ? cap.hi : cap.color;
+    ctx.fillText(w, x, cy + size * 0.04);
+    x += widths[i] + space;
+  });
   ctx.restore();
 }

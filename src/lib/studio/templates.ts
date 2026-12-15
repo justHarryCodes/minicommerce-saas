@@ -1,160 +1,24 @@
 // Templates turn copy + a format + a palette into scenes. Each one lays
 // itself out for every format (square, portrait, story, landscape, flyer),
 // so switching format is instant and always on-brand. Animated designs get
-// entrance timings; posters get the same layout with no motion.
+// entrance timings; posters get the same layout with no motion. The shared
+// toolkit is in kit.ts; the infographic, phone and reel templates are in
+// templates-more.ts.
 
-import { Stack, fitSize, type Measure } from "./layout";
-import { EMPTY_CONTENT, type Content, type Format, type Palette } from "./presets";
-import { MAX_SECONDS, type Background, type Design, type Easing, type El, type Enter, type Motion, type Scene, type TextEl } from "./types";
+import { fitSize, type Stack } from "./layout";
+import { EMPTY_CONTENT, type Content } from "./presets";
+import { MAX_SECONDS, type Background, type Design, type El, type Scene } from "./types";
+import { ctaLine, kit, keep, outroScene, say, speakSeconds, type BuildInput, type Template } from "./kit";
+import { MORE_TEMPLATES } from "./templates-more";
 
-export interface BuildInput {
-  format: Format;
-  palette: Palette;
-  content: Content;
-  animated: boolean;
-  /** 0.75 (quick) – 1.5 (relaxed): scales scene lengths */
-  pace: number;
-  easing: Easing;
-  measure: Measure;
-}
-
-export type FieldKind = "text" | "textarea" | "list" | "steps" | "photo";
-
-export interface Field {
-  key: keyof Content;
-  label: string;
-  kind: FieldKind;
-  hint?: string;
-  max?: number;
-}
-
-export interface Template {
-  id: string;
-  name: string;
-  description: string;
-  /** "story" templates have several scenes: an animation or a carousel */
-  kind: "single" | "story";
-  fields: Field[];
-  sample: Partial<Content>;
-  build: (i: BuildInput) => Scene[];
-}
-
-/* ───────────── shared building blocks ───────────── */
-
-type Shape = "wide" | "square" | "portrait" | "tall";
-
-function kit(i: BuildInput) {
-  const { width: W, height: H } = i.format;
-  const u = Math.min(W, H) / 1080;
-  const ratio = H / W;
-  const shape: Shape = W / H > 1.3 ? "wide" : ratio > 1.55 ? "tall" : ratio > 1.15 ? "portrait" : "square";
-  const pad = (shape === "wide" ? 100 : 84) * u;
-  const P = i.palette;
-  const c = i.content;
-  let clock = 0.2;
-  const gapT = 0.17;
-
-  /** Next entrance in the running sequence (undefined for posters) */
-  const m = (enter: Enter, extra: Partial<Motion> = {}): Motion | undefined => {
-    if (!i.animated) return undefined;
-    const at = extra.at ?? clock;
-    if (extra.at === undefined) clock += gapT;
-    return { enter, dur: 0.75, ...extra, at };
-  };
-  const restart = (t = 0.2) => {
-    clock = t;
-  };
-  const stack = (x: number, y: number, w: number) => new Stack(x, y, w, i.measure);
-  const bg = (over: Partial<Background> = {}): Background => ({ color: P.bg, to: P.bg2, angle: 135, glow: P.dark ? [P.accent, P.pops[2]] : [P.accent], ...over });
-
-  const logo = (x: number, y: number, align: "left" | "center" = "left", h = 54 * u, light = P.dark): El => ({ type: "logo", x, y, h, light, align, motion: m("fade") });
-
-  const eyebrow = (st: Stack, text: string, align: TextEl["align"] = "left", color = P.accentInk) =>
-    text.trim() ? st.text({ text, size: 26 * u, font: "body", weight: 800, color, upper: true, tracking: 3 * u, align, gap: 22 * u, motion: m("fade") }) : null;
-
-  const headline = (st: Stack, text: string, base: number, maxLines: number, align: TextEl["align"] = "left", color = P.ink, accent = P.accentInk, enter: Enter = "rise") =>
-    st.text({
-      text,
-      size: fitSize(text, base * u, st.w, maxLines, "display", 800, i.measure),
-      font: "display",
-      weight: 800,
-      color,
-      accent,
-      align,
-      maxLines,
-      lineHeight: 1.06,
-      gap: 30 * u,
-      motion: m(enter, { dur: 0.9 }),
-    });
-
-  const body = (st: Stack, text: string, align: TextEl["align"] = "left", maxLines = 4, size = 32, color = P.muted) =>
-    text.trim() ? st.text({ text, size: size * u, font: "body", weight: 500, color, accent: P.accentInk, lineHeight: 1.42, align, maxLines, gap: 40 * u, motion: m("rise") }) : null;
-
-  const cta = (x: number, y: number, text: string, align: "left" | "center" = "left", bgc = P.accent, fg = P.onAccent): El | null =>
-    text.trim() ? { type: "pill", x, y, text, size: 30 * u, bg: bgc, color: fg, align, arrow: true, motion: m("pop", { loop: "pulse" }) } : null;
-
-  const link = (x: number, y: number, w: number, text: string, align: TextEl["align"] = "left", color = P.muted): El | null =>
-    text.trim() ? { type: "text", x, y, w, text, size: 26 * u, font: "body", weight: 700, color, align, motion: m("fade") } : null;
-
-  const photoEl = (src: string, x: number, y: number, w: number, h: number, extra: Partial<Extract<El, { type: "image" }>> = {}): El => ({
-    type: "image",
-    src,
-    x,
-    y,
-    w,
-    h,
-    radius: 40 * u,
-    shadow: true,
-    ...extra,
-    motion: i.animated ? { enter: "zoom", at: 0.05, dur: 1.1, loop: "float" } : undefined,
-  });
-
-  /** A ✓ list; returns the elements and moves the stack down */
-  const checks = (st: Stack, items: string[], color = P.ink, mark = P.accentInk, size = 32, align: TextEl["align"] = "left") =>
-    items.filter((p) => p.trim()).map((p) => st.text({ text: `*✓* ${p}`, size: size * u, font: "body", weight: 700, color, accent: mark, align, maxLines: 2, lineHeight: 1.3, gap: 18 * u, motion: m("left") }));
-
-  /** Ring and dots that float around a photo or number */
-  const sparkles = (cx: number, cy: number, r: number): El[] => [
-    { type: "circle", cx, cy, r, fill: null, stroke: P.accent, strokeWidth: 3 * u, dash: 14 * u, opacity: 0.7, motion: i.animated ? { enter: "fade", at: 0, dur: 1, loop: "spin" } : undefined },
-    { type: "circle", cx: cx + r * 0.78, cy: cy - r * 0.7, r: 16 * u, fill: P.accent, motion: i.animated ? { enter: "pop", at: 0.6, loop: "float" } : undefined },
-    { type: "circle", cx: cx - r * 0.86, cy: cy + r * 0.62, r: 10 * u, fill: P.pops[1] ?? P.ink, opacity: 0.8, motion: i.animated ? { enter: "pop", at: 0.8, loop: "float" } : undefined },
-  ];
-
-  const len = (base: number) => (i.animated ? base * i.pace : 1);
-
-  return { W, H, u, shape, pad, P, c, m, restart, stack, bg, logo, eyebrow, headline, body, cta, link, photoEl, checks, sparkles, len, clockNow: () => clock };
-}
-
-type Kit = ReturnType<typeof kit>;
-const keep = (xs: (El | null | undefined)[]): El[] => xs.filter((x): x is El => Boolean(x));
-
-/** Logo, call to action, link and a QR code: the last scene of every story. */
-function outroScene(k: Kit, title: string): Scene {
-  const { W, H, u, P, c } = k;
-  k.restart(0.15);
-  const els: (El | null)[] = [];
-  const wide = k.shape === "wide";
-  const qr = c.link.trim() ? (wide ? 300 : k.shape === "square" ? 250 : 340) * u : 0;
-  const st = k.stack(k.pad, (wide ? H * 0.2 : H * 0.18) + (k.shape === "tall" ? H * 0.06 : 0), wide ? W * 0.55 - k.pad : W - k.pad * 2);
-  els.push({ type: "logo", x: wide ? k.pad : W / 2, y: st.y - 120 * u, h: 72 * u, light: P.dark, align: wide ? "left" : "center", motion: k.m("pop") });
-  els.push(k.headline(st, title || "Start selling today", wide ? 96 : 88, 3, wide ? "left" : "center"));
-  els.push(k.cta(wide ? k.pad : W / 2, st.y, c.cta || "Start free", wide ? "left" : "center"));
-  st.space(120 * u);
-  if (qr) {
-    const qx = wide ? W - k.pad - qr - 40 * u : W / 2 - qr / 2;
-    const qy = wide ? H / 2 - qr / 2 - 30 * u : Math.max(st.y + 30 * u, H - k.pad - qr - 110 * u);
-    els.push({ type: "qr", data: c.link.startsWith("http") ? c.link : `https://${c.link}`, x: qx, y: qy, size: qr, dark: "#0F172A", light: "#ffffff", motion: k.m("pop") });
-    els.push(k.link(qx - 100 * u, qy + qr + 40 * u, qr + 200 * u, `Scan or visit ${c.link}`, "center", P.ink));
-  }
-  return { duration: k.len(5), bg: k.bg(), elements: keep(els), transition: "fade" };
-}
-
+export { GROUPS, WORDS_PER_SECOND, speakSeconds, wordCount, type BuildInput, type Field, type FieldKind, type Group, type Template } from "./kit";
 /* ───────────── templates ───────────── */
 
 const SPOTLIGHT: Template = {
   id: "spotlight",
   name: "Spotlight",
   description: "A bold headline beside a photo. The everyday ad.",
+  group: "Posters",
   kind: "single",
   fields: [
     { key: "eyebrow", label: "Small label", kind: "text", max: 40 },
@@ -207,7 +71,7 @@ const SPOTLIGHT: Template = {
       els.push(k.eyebrow(st, c.eyebrow), k.headline(st, c.headline, shape === "tall" ? 112 : 100, 4), k.body(st, c.body, "left", 4, shape === "tall" ? 36 : 32));
       els.push(k.cta(pad, Math.min(st.y, H - pad - 170 * u), c.cta), k.link(pad, H - pad - 40 * u, W - pad * 2, c.link));
     }
-    return [{ duration: k.len(6), bg: k.bg(), elements: keep(els) }];
+    return [{ duration: k.len(6), bg: k.bg(), elements: keep(els), vo: say(c.headline, c.body, ctaLine(c)) }];
   },
 };
 
@@ -215,6 +79,7 @@ const POINTS: Template = {
   id: "points",
   name: "Three reasons",
   description: "A headline and a short list: features, tips or benefits.",
+  group: "Posters",
   kind: "single",
   fields: [
     { key: "eyebrow", label: "Small label", kind: "text", max: 40 },
@@ -278,7 +143,7 @@ const POINTS: Template = {
       els.push(k.cta(pad, Math.min(Math.max(y + 20 * u, H - pad - 260 * u), H - pad - 170 * u), c.cta), k.link(pad, H - pad - 40 * u, W - pad * 2, c.link));
     }
     const bg = c.photo ? k.bg({ photo: c.photo, overlay: 0.88, to: undefined }) : k.bg();
-    return [{ duration: k.len(6.5), bg, elements: keep(els) }];
+    return [{ duration: k.len(6.5), bg, elements: keep(els), vo: say(c.headline, ...items, ctaLine(c)) }];
   },
 };
 
@@ -286,6 +151,7 @@ const STAT: Template = {
   id: "stat",
   name: "Big number",
   description: "One number or short phrase, huge. Great for facts and education.",
+  group: "Infographics",
   kind: "single",
   fields: [
     { key: "eyebrow", label: "Small label", kind: "text", max: 40 },
@@ -318,7 +184,7 @@ const STAT: Template = {
     els.push(k.body(st, c.body, "center", 3));
     els.push(k.cta(W / 2, Math.min(st.y, H - pad - 170 * u), c.cta, "center"), k.link(pad, H - pad - 40 * u, W - pad * 2, c.link, "center"));
     els.unshift({ type: "confetti", x: 0, y: 0, w: W, h: H, count: 28, colors: P.pops, seed: 7, opacity: 0.7 });
-    return [{ duration: k.len(6), bg: k.bg(), elements: keep(els) }];
+    return [{ duration: k.len(6), bg: k.bg(), elements: keep(els), vo: say(c.stat && `${c.stat}`, c.statLabel, c.body, ctaLine(c)) }];
   },
 };
 
@@ -326,6 +192,7 @@ const LEAD: Template = {
   id: "lead",
   name: "Scan to start",
   description: "A lead-gen poster with a big QR code. Perfect for print and events.",
+  group: "Posters",
   kind: "single",
   fields: [
     { key: "eyebrow", label: "Small label", kind: "text", max: 40 },
@@ -378,7 +245,7 @@ const LEAD: Template = {
       const ticks = c.points.filter((p) => p.trim()).slice(0, 3).join("   ·   ");
       if (ticks) els.push(k.link(pad, H - pad - 40 * u, W - pad * 2, ticks, "center", P.ink));
     }
-    return [{ duration: k.len(6), bg: k.bg(), elements: keep(els) }];
+    return [{ duration: k.len(6), bg: k.bg(), elements: keep(els), vo: say(c.headline, c.body, `Scan the code or visit ${c.link || "dukanigeria.com"}`) }];
   },
 };
 
@@ -386,6 +253,7 @@ const QUOTE: Template = {
   id: "quote",
   name: "Testimonial",
   description: "A real quote from a vendor or customer. Only use genuine quotes.",
+  group: "Posters",
   kind: "single",
   fields: [
     { key: "quote", label: "Quote", kind: "textarea", hint: "Use a real quote, with permission", max: 200 },
@@ -421,7 +289,7 @@ const QUOTE: Template = {
     els.push({ type: "text", x: nx, y: ay + 66 * u, w: W - nx - pad, text: c.eyebrow, size: 26 * u, font: "body", weight: 500, color: P.muted, maxLines: 1, motion: k.m("fade") });
     if (wide && c.photo) els.push(...k.sparkles(W - pad - 40 * u, pad + 60 * u, 80 * u), k.photoEl(c.photo, W * 0.64, pad, W * 0.36 - pad, H - pad * 2, { arch: true }));
     els.push(k.cta(pad, H - pad - 75 * u, c.cta), k.link(wide && c.photo ? pad + 520 * u : W - pad - 400 * u, H - pad - 52 * u, 400 * u, c.link, wide && c.photo ? "left" : "right"));
-    return [{ duration: k.len(7), bg: k.bg(), elements: keep(els) }];
+    return [{ duration: k.len(7), bg: k.bg(), elements: keep(els), vo: say(c.quote, c.author && `${c.author}, ${c.eyebrow}`, ctaLine(c)) }];
   },
 };
 
@@ -429,6 +297,7 @@ const OFFER: Template = {
   id: "offer",
   name: "Offer flyer",
   description: "A sticker, a big promise and a photo behind. For promos, events and flyers.",
+  group: "Posters",
   kind: "single",
   fields: [
     { key: "badge", label: "Sticker word", kind: "text", hint: "FREE, NEW, a date…", max: 8 },
@@ -479,7 +348,7 @@ const OFFER: Template = {
     els.push(...laid.out);
     els.push(k.cta(pad, Math.min(laid.y, ctaMax), c.cta), k.link(pad, H - pad - 40 * u, w, c.link, "left", "rgba(255,255,255,0.75)"));
     const bg: Background = c.photo ? { color: "#0b0f1a", photo: c.photo, overlay: 0.7, glow: [P.accent] } : { color: P.dark ? P.bg : "#0F172A", to: P.dark ? P.bg2 : "#1E293B", angle: 135, glow: [P.accent, P.pops[2]] };
-    return [{ duration: k.len(6), bg, elements: keep(els) }];
+    return [{ duration: k.len(6), bg, elements: keep(els), vo: say(c.headline, c.body, ...c.points.slice(0, n), ctaLine(c)) }];
   },
 };
 
@@ -487,6 +356,7 @@ const STEPS: Template = {
   id: "steps",
   name: "How it works",
   description: "An intro, one scene per step, then a call to action. An explainer video or a carousel.",
+  group: "Reels & stories",
   kind: "story",
   fields: [
     { key: "eyebrow", label: "Small label", kind: "text", max: 40 },
@@ -524,7 +394,7 @@ const STEPS: Template = {
       els.push(k.link(pad, H - pad - 40 * u, W - pad * 2, "Watch how →", "left", "rgba(255,255,255,0.7)"));
       // White type, so the intro is always dark (a photo, or night colours)
       const dark: Background = P.dark ? k.bg() : { color: "#0F172A", to: "#1E293B", angle: 135, glow: [P.accent] };
-      scenes.push({ duration: k.len(4), bg: c.photo ? { color: "#0b0f1a", photo: c.photo, overlay: 0.72, glow: [P.accent] } : dark, elements: keep(els), transition: "fade" });
+      scenes.push({ duration: k.len(4), bg: c.photo ? { color: "#0b0f1a", photo: c.photo, overlay: 0.72, glow: [P.accent] } : dark, elements: keep(els), transition: "fade", vo: say(c.headline) });
     }
 
     // One scene per step
@@ -545,7 +415,7 @@ const STEPS: Template = {
         els.push({ type: "rect", x: pad + j * (bw + 12 * u), y: H - pad - 10 * u, w: bw, h: 10 * u, radius: 5 * u, fill: j <= n ? P.accent : P.dark ? "rgba(255,255,255,0.18)" : "rgba(15,23,42,0.12)", motion: j === n ? k.m("wipe", { at: 0.1, dur: 0.8 }) : undefined }),
       );
       els.push(k.logo(pad, pad, "left", 44 * u));
-      scenes.push({ duration: k.len(Math.min(7, Math.max(3.8, 2.4 + words * 0.22))), bg: k.bg({ glow: [P.accent] }), elements: keep(els), transition: "slide" });
+      scenes.push({ duration: k.len(Math.min(7, Math.max(3.8, 2.4 + words * 0.22))), bg: k.bg({ glow: [P.accent] }), elements: keep(els), transition: "slide", vo: say(`Step ${n + 1}: ${s.title}`, s.text) });
     });
 
     scenes.push(outroScene(k, c.body));
@@ -557,6 +427,7 @@ const PROBLEM: Template = {
   id: "problem",
   name: "Problem → answer",
   description: "Ask the question your audience feels, then answer it. A 3-scene story.",
+  group: "Reels & stories",
   kind: "story",
   fields: [
     { key: "eyebrow", label: "Small label", kind: "text", max: 40 },
@@ -591,7 +462,7 @@ const PROBLEM: Template = {
       const size = fitSize(c.headline, (wide ? 120 : 118) * u, st.w, 4, "display", 800, i.measure);
       els.push(st.text({ text: c.headline, size, font: "display", weight: 800, color: P.ink, accent: P.accentInk, maxLines: 4, lineHeight: 1.06, motion: k.m("type", { dur: 1.6 }) }));
       els.push({ type: "text", x: W - pad - 260 * u, y: H - pad - 260 * u, w: 260 * u, text: "?", size: 280 * u, font: "display", weight: 800, color: P.accent, align: "right", opacity: 0.25, lineHeight: 1, motion: i.animated ? { enter: "pop", at: 1.4, loop: "sway" } : undefined });
-      scenes.push({ duration: k.len(4), bg: k.bg(), elements: keep(els), transition: "slide" });
+      scenes.push({ duration: k.len(4), bg: k.bg(), elements: keep(els), transition: "slide", vo: say(c.headline) });
     }
 
     // 2 · The answer, on the accent colour
@@ -610,7 +481,7 @@ const PROBLEM: Template = {
       }
       els.push(k.headline(st, c.body, wide ? 96 : 90, 3, "left", P.onAccent, P.dark ? P.bg : "#ffffff"));
       els.push(...k.checks(st, c.points.slice(0, 4), P.onAccent, P.onAccent, 34));
-      scenes.push({ duration: k.len(5.5), bg: { color: P.accent, to: P.dark ? P.accentInk : P.bg2, angle: 135 }, elements: keep(els), transition: "fade" });
+      scenes.push({ duration: k.len(5.5), bg: { color: P.accent, to: P.dark ? P.accentInk : P.bg2, angle: 135 }, elements: keep(els), transition: "fade", vo: say(c.body, ...c.points.slice(0, 4)) });
     }
 
     scenes.push(outroScene(k, c.quote));
@@ -618,18 +489,38 @@ const PROBLEM: Template = {
   },
 };
 
-export const TEMPLATES: Template[] = [SPOTLIGHT, POINTS, STAT, LEAD, QUOTE, OFFER, STEPS, PROBLEM];
+export const TEMPLATES: Template[] = [SPOTLIGHT, POINTS, LEAD, QUOTE, OFFER, STAT, STEPS, PROBLEM, ...MORE_TEMPLATES];
 export const templateById = (id: string) => TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0];
 
 export const sampleContent = (t: Template): Content => ({ ...EMPTY_CONTENT, ...t.sample });
 
-/** Builds the full design; scene lengths are scaled down to fit 60 seconds. */
+/**
+ * Builds the full design. For animations it then applies, in order: your
+ * own voice-over lines, scene lengths that fit the voice-over, exact scene
+ * lengths (from a generated voice track), captions, and the 60-second cap.
+ */
 export function buildDesign(templateId: string, input: BuildInput): Design {
   const scenes = templateById(templateId).build(input);
-  const total = scenes.reduce((s, x) => s + x.duration, 0);
-  if (input.animated && total > MAX_SECONDS) {
-    const f = MAX_SECONDS / total;
-    for (const s of scenes) s.duration = Math.max(2, s.duration * f);
+  scenes.forEach((sc, n) => {
+    const own = input.content.voiceover?.[n]?.trim();
+    if (own) sc.vo = own;
+  });
+  if (input.animated) {
+    if (input.voiceFit) for (const sc of scenes) if (sc.vo) sc.duration = Math.max(sc.duration, speakSeconds(sc.vo));
+    if (input.durations && input.durations.length === scenes.length) input.durations.forEach((d, n) => (scenes[n].duration = Math.max(1.2, d)));
+    const total = scenes.reduce((s, x) => s + x.duration, 0);
+    if (total > MAX_SECONDS) {
+      const f = MAX_SECONDS / total;
+      for (const s of scenes) s.duration = Math.max(1.2, s.duration * f);
+    }
   }
-  return { width: input.format.width, height: input.format.height, scenes, easing: input.easing };
+  const P = input.palette;
+  const tall = input.format.height / input.format.width > 1.55;
+  return {
+    width: input.format.width,
+    height: input.format.height,
+    scenes,
+    easing: input.easing,
+    captions: input.animated && input.captions ? { bg: "rgba(9,9,11,0.82)", color: "#ffffff", hi: P.accent === "#09090B" ? "#FBBF24" : P.accent, y: tall ? 0.7 : 0.82 } : undefined,
+  };
 }
