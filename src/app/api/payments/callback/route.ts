@@ -52,6 +52,10 @@ async function destination(a: PaymentAttempt, paid: boolean, processing: boolean
     const state = paid ? "success" : processing ? "processing" : "failed";
     return appPageUrl(appUrl, `/dashboard/themes?purchase=${state}&theme=${encodeURIComponent(themeId)}`);
   }
+  if (a.kind === "promotion") {
+    const state = paid ? "paid" : processing ? "processing" : "failed";
+    return appPageUrl(appUrl, `/dashboard/promote?payment=${state}`);
+  }
   return appPageUrl(
     appUrl,
     paid ? "/dashboard/billing?success=paid" : processing ? "/dashboard/billing?pending=1" : "/dashboard/billing?error=payment_failed"

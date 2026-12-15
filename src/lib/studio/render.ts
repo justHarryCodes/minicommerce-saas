@@ -4,6 +4,7 @@
 // is what posters and carousel images use.
 
 import { drawClip } from "./clipart";
+import { UI_RATIO, drawProDeco, drawUi, softShadow } from "./pro-render";
 import { iconPath2D } from "./icons";
 import { fontFor, layoutText, type Measure } from "./layout";
 import { TRANSITION, type Background, type DecoEl, type Design, type El, type Motion, type Paint, type PhoneEl, type PhoneItem, type Scene } from "./types";
@@ -80,7 +81,7 @@ export function safeRegion(src: string | undefined) {
   return src?.startsWith("/campaign/") ? { x: 0.28, y: 0, w: 0.72, h: 1 } : { x: 0, y: 0, w: 1, h: 1 };
 }
 
-function cover(ctx: Ctx, img: CanvasImageSource & { width: number; height: number }, x: number, y: number, w: number, h: number, src?: string) {
+export function cover(ctx: Ctx, img: CanvasImageSource & { width: number; height: number }, x: number, y: number, w: number, h: number, src?: string) {
   const r = safeRegion(src);
   const iw = img.width * r.w, ih = img.height * r.h;
   const s = Math.max(w / iw, h / ih);
@@ -254,6 +255,8 @@ function boxOf(el: El, m: Measure): Box {
       return { x: el.x, y: el.y, w: el.w, h: el.h };
     case "phone":
       return { x: el.x, y: el.y, w: el.w, h: el.w * PHONE_RATIO };
+    case "ui":
+      return { x: el.x, y: el.y, w: el.w, h: el.w * UI_RATIO[el.kind] };
     case "toast":
       return { x: el.x, y: el.y, w: el.w, h: el.w * TOAST_RATIO };
     case "product":
@@ -355,12 +358,45 @@ function drawText(ctx: Ctx, el: Extract<El, { type: "text" }>, m: Measure, revea
   L.lines.forEach((line, i) => {
     let x = el.align === "center" ? el.x + (el.w - line.w) / 2 : el.align === "right" ? el.x + el.w - line.w : el.x;
     const y = el.y + i * L.lineH + L.lineH / 2;
+    // Runs of starred words: a pill behind them and/or a gradient across them
+    const runFill: (string | CanvasGradient | undefined)[] = [];
+    if (el.accent && (el.accentBg || el.accentTo)) {
+      let px = x;
+      let start = -1;
+      let x0 = 0;
+      const flush = (end: number, x1: number) => {
+        if (start < 0) return;
+        const padX = el.size * 0.13;
+        if (el.accentBg && reveal > 0) {
+          ctx.fillStyle = el.accentBg;
+          roundRect(ctx, x0 - padX, y - L.lineH * 0.47, x1 - x0 + padX * 2, L.lineH * 0.94, L.lineH * 0.47);
+          ctx.fill();
+        }
+        if (el.accentTo) {
+          const g = ctx.createLinearGradient(x0, 0, x1, 0);
+          g.addColorStop(0, el.accent!);
+          g.addColorStop(1, el.accentTo);
+          for (let k = start; k < end; k++) runFill[k] = g;
+        }
+        start = -1;
+      };
+      line.toks.forEach((tk, n) => {
+        if (n > 0 && !tk.glue) px += L.space;
+        if (tk.accent && start < 0) {
+          start = n;
+          x0 = px;
+        }
+        if (!tk.accent) flush(n, px - (n > 0 && !tk.glue ? L.space : 0));
+        px += tk.w;
+      });
+      flush(line.toks.length, px);
+    }
     for (const [n, tk] of line.toks.entries()) {
       if (left <= 0) return;
       if (n > 0 && !tk.glue) x += L.space;
       const shown = kind === "count" && reveal < 1 ? countText(tk.text, cubic(reveal)) : tk.text.slice(0, left);
       left -= tk.text.length;
-      ctx.fillStyle = tk.accent && el.accent ? el.accent : el.color;
+      ctx.fillStyle = tk.accent && el.accent ? runFill[n] ?? el.accent : el.color;
       if (kind === "words" && reveal < 1) {
         // Each word lands in turn: fades up and settles
         const p = clamp((reveal - (wi / Math.max(1, nWords)) * 0.7) / 0.3);
@@ -388,7 +424,7 @@ function luma(hex: string): number {
 /** Ink or white, whichever reads on `bg` */
 export const onColor = (bg: string) => (luma(bg) > 0.6 ? "#09090B" : "#ffffff");
 
-function drawIcon(ctx: Ctx, name: string, cx: number, cy: number, size: number, color: string) {
+export function drawIcon(ctx: Ctx, name: string, cx: number, cy: number, size: number, color: string) {
   ctx.save();
   ctx.translate(cx - size / 2, cy - size / 2);
   ctx.scale(size / 24, size / 24);
@@ -401,7 +437,7 @@ function drawIcon(ctx: Ctx, name: string, cx: number, cy: number, size: number, 
 }
 
 /** One line of text, shrunk with "…" to fit maxW. `y` is the middle of the line. */
-function label(ctx: Ctx, text: string, x: number, y: number, size: number, weight: 500 | 600 | 700 | 800, font: "display" | "body", color: string, align: "left" | "center" | "right" = "left", maxW = Infinity, tracking = 0) {
+export function label(ctx: Ctx, text: string, x: number, y: number, size: number, weight: 500 | 600 | 700 | 800, font: "display" | "body", color: string, align: "left" | "center" | "right" = "left", maxW = Infinity, tracking = 0) {
   ctx.font = fontFor({ font, weight, size });
   (ctx as unknown as { letterSpacing: string }).letterSpacing = `${tracking}px`;
   let s = text;
@@ -466,21 +502,46 @@ function drawPhone(ctx: Ctx, el: PhoneEl, assets: Assets, u: number, m: Measure)
   const { x, y, w } = el;
   const h = w * PHONE_RATIO;
   const R = w * 0.15;
-  shadow(ctx, el.shadow !== false, u);
-  ctx.fillStyle = "#0b0b0f";
-  roundRect(ctx, x, y, w, h, R);
-  ctx.fill();
-  shadow(ctx, false, u);
-  ctx.strokeStyle = "#3F3F46";
-  ctx.lineWidth = w * 0.006;
-  ctx.stroke();
+  if (el.frame === "titanium" || el.frame === "light") {
+    // Side buttons, a brushed-metal rim, then the black bezel
+    const metal = el.frame === "light" ? ["#FAFAFA", "#A1A1AA", "#E4E4E7", "#71717A"] : ["#E4E4E7", "#52525B", "#A1A1AA", "#27272A"];
+    ctx.fillStyle = metal[3];
+    [[0.2, 0.06], [0.29, 0.1], [0.42, 0.1]].forEach(([t, l]) => {
+      roundRect(ctx, x - w * 0.012, y + h * t, w * 0.03, h * l, w * 0.01);
+      ctx.fill();
+    });
+    roundRect(ctx, x + w - w * 0.018, y + h * 0.32, w * 0.03, h * 0.14, w * 0.01);
+    ctx.fill();
+    if (el.shadow !== false) softShadow(ctx, u, 1.4);
+    const g = ctx.createLinearGradient(x, y, x + w, y + h * 0.4);
+    g.addColorStop(0, metal[0]);
+    g.addColorStop(0.35, metal[1]);
+    g.addColorStop(0.65, metal[2]);
+    g.addColorStop(1, metal[3]);
+    ctx.fillStyle = g;
+    roundRect(ctx, x, y, w, h, R);
+    ctx.fill();
+    shadow(ctx, false, u);
+    ctx.fillStyle = "#050507";
+    roundRect(ctx, x + w * 0.012, y + w * 0.012, w - w * 0.024, h - w * 0.024, R - w * 0.012);
+    ctx.fill();
+  } else {
+    if (el.shadow !== false) softShadow(ctx, u, 1.4);
+    ctx.fillStyle = "#0b0b0f";
+    roundRect(ctx, x, y, w, h, R);
+    ctx.fill();
+    shadow(ctx, false, u);
+    ctx.strokeStyle = "#3F3F46";
+    ctx.lineWidth = w * 0.006;
+    ctx.stroke();
+  }
   const b = w * 0.035;
   const sx = x + b, sy = y + b, sw = w - b * 2, sh = h - b * 2;
   const f = sw / 100;
   const X = (v: number) => sx + v * f;
   const Y = (v: number) => sy + v * f;
   const ink = "#09090B", muted = "#71717A", line = "#E4E4E7";
-  const screenBg = el.screen === "chat" ? "#ECE5DD" : el.screen === "store" ? "#ffffff" : "#F7F7F8";
+  const screenBg = el.screen === "chat" ? "#ECE5DD" : el.screen === "store" || el.screen === "product" || el.screen === "paid" || el.screen === "grid" || el.screen === "track" ? "#ffffff" : "#F7F7F8";
 
   ctx.save();
   roundRect(ctx, sx, sy, sw, sh, R - b);
@@ -666,6 +727,220 @@ function drawPhone(ctx: Ctx, el: PhoneEl, assets: Assets, u: number, m: Measure)
       });
       break;
     }
+    case "product": {
+      const it = items[0];
+      const src = it?.img;
+      const img = src ? assets.get(src) : undefined;
+      rr(4, 12, 92, 92, 6, "#F4F4F5");
+      if (img) {
+        ctx.save();
+        roundRect(ctx, X(4), Y(12), 92 * f, 92 * f, 6 * f);
+        ctx.clip();
+        cover(ctx, img, X(4), Y(12), 92 * f, 92 * f, src);
+        ctx.restore();
+      } else productTile(ctx, X(4), Y(12), 92 * f, 92 * f, 0, TILE_ICONS[0], u);
+      [[11, "x"], [89, "heart"]].forEach(([vx, icon]) => {
+        ctx.beginPath();
+        ctx.arc(X(vx as number), Y(19), 4.6 * f, 0, TAU);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        ic(icon as string, vx as number, 19, 4, ink);
+      });
+      [0, 1, 2, 3].forEach((i) => rr(41 + i * 5, 99, i === 0 ? 6 : 2.4, 2.4, 1.2, i === 0 ? ink : "#D4D4D8"));
+      tx(store.toUpperCase(), 6, 112, 2.9, 800, muted, "left", 80);
+      tx(it?.name ?? "Product", 6, 119, 5.4, 800, ink, "left", 88, "display");
+      tx(it?.price ?? "₦0", 6, 127, 6, 800, el.accent, "left", 60, "display");
+      tx("Colour", 6, 136, 3.1, 700, muted);
+      ["#09090B", "#B45309", "#E4E4E7", el.accent].forEach((c, i) => {
+        ctx.beginPath();
+        ctx.arc(X(9 + i * 9), Y(142.5), 3 * f, 0, TAU);
+        ctx.fillStyle = c;
+        ctx.fill();
+        if (i === 0) {
+          ctx.beginPath();
+          ctx.arc(X(9), Y(142.5), 4.3 * f, 0, TAU);
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 0.5 * f;
+          ctx.stroke();
+        }
+      });
+      tx("Size", 52, 136, 3.1, 700, muted);
+      ["S", "M", "L"].forEach((z, i) => {
+        rr(52 + i * 10, 139, 8, 7, 2, i === 1 ? ink : "#F4F4F5");
+        tx(z, 56 + i * 10, 142.6, 3, 800, i === 1 ? "#ffffff" : ink, "center");
+      });
+      [88, 76, 60].forEach((lw, i) => rr(6, 152 + i * 5, lw, 2, 1, "#EDEDEF"));
+      rr(5, sh / f - 22, 16, 13, 5, "#F4F4F5");
+      ic("cart", 13, sh / f - 15.5, 5, ink);
+      rr(24, sh / f - 22, 71, 13, 6.5, el.accent);
+      tx("Add to cart", 59.5, sh / f - 15.5, 4, 800, onColor(el.accent), "center", 60, "display");
+      break;
+    }
+    case "paid": {
+      const total = el.total ?? sumItems();
+      ctx.beginPath();
+      ctx.arc(X(50), Y(42), 16 * f, 0, TAU);
+      ctx.fillStyle = withAlpha("#16A34A", 0.12);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(X(50), Y(42), 10.5 * f, 0, TAU);
+      ctx.fillStyle = "#16A34A";
+      ctx.fill();
+      ic("check", 50, 42, 10, "#ffffff");
+      tx("Payment successful", 50, 67, 5.4, 800, ink, "center", 90, "display");
+      tx(`Thank you for shopping with ${store}`, 50, 74, 3.1, 600, muted, "center", 86);
+      tx(total, 50, 86, 10, 800, ink, "center", 90, "display");
+      rr(5, 98, 90, 52, 4, "#FAFAFA", line);
+      const rows: [string, string][] = [["Order", "#1042"], ["Paid with", "Duka Pay"], ["Items", `${Math.min(2, items.length)}`], ["Ship to", "Ikeja, Lagos"]];
+      rows.forEach(([k, v], i) => {
+        tx(k, 10, 106 + i * 11.5, 3.3, 600, muted);
+        tx(v, 90, 106 + i * 11.5, 3.4, 800, ink, "right", 50);
+      });
+      rr(5, 158, 90, 12, 6, el.accent);
+      tx("Track my order", 50, 164, 3.8, 800, onColor(el.accent), "center", 80, "display");
+      rr(5, 174, 90, 12, 6, "#ffffff", line);
+      tx("Download receipt", 50, 180, 3.6, 700, ink, "center", 80);
+      break;
+    }
+    case "grid": {
+      tx(`Hi there 👋`, 6, 15, 3.4, 600, muted, "left", 60);
+      tx(store, 6, 21, 5.4, 800, ink, "left", 70, "display");
+      ctx.beginPath();
+      ctx.arc(X(89), Y(18), 5.5 * f, 0, TAU);
+      ctx.fillStyle = "#F4F4F5";
+      ctx.fill();
+      ic("cart", 89, 18, 4.6, ink);
+      ctx.beginPath();
+      ctx.arc(X(92.5), Y(14.2), 2.3 * f, 0, TAU);
+      ctx.fillStyle = el.accent;
+      ctx.fill();
+      tx("2", 92.5, 14.3, 2.6, 800, onColor(el.accent), "center");
+      rr(5, 29, 74, 10, 5, "#F4F4F5");
+      ic("search", 11, 34, 4, muted);
+      tx("Search products", 16, 34, 3.2, 600, muted);
+      rr(82, 29, 13, 10, 4, el.accent);
+      ic("sparkles", 88.5, 34, 4.4, onColor(el.accent));
+      let gx = 5;
+      ["All", "New in", "Popular", "Sale"].forEach((c, i) => {
+        ctx.font = fontFor({ font: "body", weight: 700, size: 3.1 * f });
+        const cw = ctx.measureText(c).width / f + 7;
+        rr(gx, 44, cw, 7.4, 3.7, i === 0 ? el.accent : "#ffffff", i === 0 ? undefined : line);
+        tx(c, gx + cw / 2, 47.8, 3.1, 700, i === 0 ? onColor(el.accent) : ink, "center");
+        gx += cw + 2.2;
+      });
+      items.forEach((it, i) => {
+        const vx = 5 + (i % 2) * 46.5, vy = 56 + Math.floor(i / 2) * 64;
+        rr(vx, vy, 43.5, 60, 4, "#ffffff", line);
+        tile(i, vx + 2, vy + 2, 39.5, 36);
+        ctx.beginPath();
+        ctx.arc(X(vx + 36.5), Y(vy + 7), 3 * f, 0, TAU);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        ic("heart", vx + 36.5, vy + 7.1, 3.2, i === 1 ? "#E11D48" : ink);
+        tx(it.name, vx + 3, vy + 44, 3.1, 700, ink, "left", 38);
+        tx(it.price, vx + 3, vy + 51.5, 4, 800, ink, "left", 28, "display");
+        rr(vx + 33, vy + 47.5, 8, 8, 2.6, el.accent);
+        tx("+", vx + 37, vy + 51.3, 5, 800, onColor(el.accent), "center");
+      });
+      // Bottom navigation
+      rr(5, sh / f - 19, 90, 13, 6.5, ink);
+      ["home", "search", "cart", "heart", "users"].forEach((n, i) => {
+        const cx = 15 + i * 17.5;
+        if (i === 0) {
+          ctx.beginPath();
+          ctx.arc(X(cx), Y(sh / f - 12.5), 4.6 * f, 0, TAU);
+          ctx.fillStyle = el.accent;
+          ctx.fill();
+        }
+        ic(n, cx, sh / f - 12.5, 4, i === 0 ? onColor(el.accent) : "#ffffff");
+      });
+      break;
+    }
+    case "cart": {
+      ic("x", 9, 17, 3.6, ink);
+      tx("My cart", 50, 17, 5, 800, ink, "center", 60, "display");
+      tx(`${Math.min(3, items.length)} items`, 94, 17, 3, 700, muted, "right", 20);
+      items.slice(0, 3).forEach((it, i) => {
+        const vy = 26 + i * 24;
+        rr(5, vy, 90, 21, 4, "#ffffff", line);
+        tile(i, 7.5, vy + 2.5, 16, 16);
+        tx(it.name, 27, vy + 6.5, 3.4, 800, ink, "left", 40);
+        tx(store, 27, vy + 11.5, 2.7, 600, muted, "left", 40);
+        tx(it.price, 27, vy + 16.5, 3.8, 800, el.accent, "left", 34, "display");
+        rr(68, vy + 12.5, 24, 7, 3.5, "#F4F4F5");
+        tx("−", 72.5, vy + 16, 3.6, 800, ink, "center");
+        tx(i === 0 ? "2" : "1", 80, vy + 16, 3.2, 800, ink, "center");
+        tx("+", 87.5, vy + 16, 3.6, 800, ink, "center");
+        ic("x", 90, vy + 5.5, 2.6, muted);
+      });
+      rr(5, 100, 90, 11, 5.5, "#FAFAFA", line);
+      ic("tag", 11, 105.5, 3.6, el.accent);
+      tx("Discount code", 16, 105.5, 3.2, 600, muted);
+      tx("Apply", 90, 105.5, 3.2, 800, el.accent, "right");
+      const nums = items.slice(0, 3).map((it, i) => Number(it.price.replace(/[^\d]/g, "") || 0) * (i === 0 ? 2 : 1));
+      const sub = nums.reduce((a, b) => a + b, 0);
+      const naira = (n: number) => `₦${n.toLocaleString("en-US")}`;
+      [["Subtotal", naira(sub)], ["Delivery", "Set by seller"]].forEach(([k, v], i) => {
+        tx(k, 6, 120 + i * 7.5, 3.3, 600, muted);
+        tx(v, 94, 120 + i * 7.5, 3.4, 700, ink, "right", 50);
+      });
+      ctx.fillStyle = line;
+      ctx.fillRect(X(6), Y(133), 88 * f, 0.4 * f);
+      tx("Total", 6, 139, 4.4, 800, ink);
+      tx(naira(sub), 94, 139, 5.4, 800, ink, "right", 50, "display");
+      rr(5, 150, 90, 13, 6.5, el.accent);
+      tx("Checkout", 50, 156.5, 4.2, 800, onColor(el.accent), "center", 60, "display");
+      ic("lock", 31, 170, 3, muted);
+      tx("Secure checkout with Duka Pay", 34, 170, 2.9, 600, muted, "left", 64);
+      break;
+    }
+    case "track": {
+      ic("x", 9, 17, 3.6, ink);
+      tx("Order #1042", 50, 17, 5, 800, ink, "center", 60, "display");
+      const it = items[0];
+      rr(5, 26, 90, 22, 4, "#FAFAFA", line);
+      tile(0, 8, 29, 16, 16);
+      tx(it?.name ?? "Order", 28, 33, 3.6, 800, ink, "left", 50);
+      tx(`From ${store}`, 28, 38.5, 2.9, 600, muted, "left", 50);
+      tx(it?.price ?? "", 28, 44, 3.8, 800, el.accent, "left", 40, "display");
+      tx("ORDER STATUS", 6, 57, 2.9, 800, muted, "left", 60);
+      const steps: [string, string, string][] = [["Order placed", "Paid with Duka Pay", "check"], ["Confirmed", "The seller accepted your order", "check"], ["Packed", "Your items are ready", "box"], ["Out for delivery", "On its way to you", "truck"], ["Delivered", "Enjoy!", "home"]];
+      const done = 4;
+      steps.forEach(([t, d, icon], i) => {
+        const vy = 65 + i * 17;
+        if (i < steps.length - 1) {
+          ctx.fillStyle = i < done - 1 ? el.accent : "#E4E4E7";
+          ctx.fillRect(X(11.6), Y(vy + 4), 0.8 * f, 13 * f);
+        }
+        ctx.beginPath();
+        ctx.arc(X(12), Y(vy), 4.2 * f, 0, TAU);
+        ctx.fillStyle = i < done ? el.accent : "#F4F4F5";
+        ctx.fill();
+        ic(icon, 12, vy, 3.6, i < done ? onColor(el.accent) : muted);
+        tx(t, 20, vy - 2, 3.5, 800, i < done ? ink : muted, "left", 56);
+        tx(d, 20, vy + 3.2, 2.8, 600, muted, "left", 60);
+        if (i === done - 1) {
+          rr(76, vy - 3.5, 18, 7, 3.5, withAlpha(el.accent.startsWith("#") ? el.accent : "#F6921E", 0.14));
+          tx("Now", 85, vy, 3, 800, el.accent, "center");
+        }
+      });
+      rr(5, 152, 90, 20, 4, "#ffffff", line);
+      ctx.beginPath();
+      ctx.arc(X(14), Y(162), 5.4 * f, 0, TAU);
+      ctx.fillStyle = TILE_BG[1];
+      ctx.fill();
+      tx("E", 14, 162.2, 4.4, 800, TILE_INK[1], "center");
+      tx("Emeka", 23, 159.5, 3.6, 800, ink, "left", 40);
+      tx("Delivery rider", 23, 165, 2.9, 600, muted, "left", 40);
+      [["phone", 74], ["chat", 86]].forEach(([n, vx]) => {
+        ctx.beginPath();
+        ctx.arc(X(vx as number), Y(162), 4.8 * f, 0, TAU);
+        ctx.fillStyle = n === "phone" ? el.accent : "#F4F4F5";
+        ctx.fill();
+        ic(n as string, vx as number, 162, 3.8, n === "phone" ? onColor(el.accent) : ink);
+      });
+      break;
+    }
     case "chat": {
       ctx.fillStyle = "#075E54";
       ctx.fillRect(sx, sy, sw, 27 * f);
@@ -736,6 +1011,7 @@ function sealPath(ctx: Ctx, cx: number, cy: number, r: number, waves = 22, depth
 }
 
 function drawDeco(ctx: Ctx, el: DecoEl, u: number) {
+  if (drawProDeco(ctx, el, u)) return;
   const { x, y, w, h, color } = el;
   const c2 = el.color2 ?? color;
   const r = rng(el.seed ?? 7);
@@ -939,6 +1215,9 @@ function drawElement(ctx: Ctx, el: El, t: number, still: boolean, design: Design
   }
 
   switch (el.type) {
+    case "ui":
+      drawUi(ctx, el, assets, u);
+      break;
     case "clip":
       drawClip(ctx, el.name, b.x, b.y, el.size, el.colors, el.flip);
       break;
@@ -983,6 +1262,14 @@ function drawElement(ctx: Ctx, el: El, t: number, still: boolean, design: Design
     case "image": {
       const img = assets.get(el.src);
       const r = el.arch ? [el.w / 2, el.w / 2, el.radius ?? 0, el.radius ?? 0] : el.radius ?? 0;
+      if (img && el.fit === "contain" && el.drop) {
+        // Cut-outs and 3D stickers: the shadow follows the picture
+        const k = Math.min(el.w / img.width, el.h / img.height);
+        softShadow(ctx, u, 0.9);
+        ctx.drawImage(img, el.x + (el.w - img.width * k) / 2, el.y + (el.h - img.height * k) / 2, img.width * k, img.height * k);
+        shadow(ctx, false, u);
+        break;
+      }
       if (el.shadow) {
         shadow(ctx, true, u);
         ctx.fillStyle = "#000";

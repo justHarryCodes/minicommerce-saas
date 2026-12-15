@@ -8,6 +8,7 @@
 // works in every format (square, portrait, story, X, landscape, flyer).
 
 import { CLIPS, clipsFor, mix } from "./clipart";
+import { PRO_LAYOUTS, PRO_LAYOUT_FNS, type ProLayoutId } from "./pro-layouts";
 import { ctaLine, keep, kit, say, type BuildInput, type Kit } from "./kit";
 import { fitSize, type Measure, type Stack } from "./layout";
 import {
@@ -40,6 +41,7 @@ import type {
 } from "./types";
 
 export type LayoutId =
+  | ProLayoutId
   | "spotlight"
   | "split"
   | "bold"
@@ -55,6 +57,7 @@ export type LayoutId =
   | "tape";
 
 export const LAYOUTS: { id: LayoutId; name: string }[] = [
+  ...PRO_LAYOUTS,
   { id: "spotlight", name: "Spotlight" },
   { id: "split", name: "Split panel" },
   { id: "bold", name: "Big type" },
@@ -72,20 +75,32 @@ export const LAYOUTS: { id: LayoutId; name: string }[] = [
 
 /** Which layouts can show each kind of post */
 const FITS: Record<Shape, LayoutId[]> = {
-  hero: ["spotlight", "split", "bold", "collage", "frame", "tape"],
-  promo: ["burst", "ticket", "spotlight", "split", "bold", "frame"],
-  tip: ["tip", "frame", "split", "spotlight"],
-  stat: ["ticket", "burst", "spotlight", "split", "collage", "frame"],
-  list: ["checklist", "split", "spotlight", "tape"],
-  steps: ["steps"],
-  question: ["question", "frame", "collage", "bold"],
+  hero: ["showcase", "people", "trio", "features", "tilt", "duo", "giant", "orbit", "stack", "spotlight", "split", "bold", "collage", "frame", "tape"],
+  promo: ["showcase", "people", "trio", "tilt", "orbit", "giant", "burst", "ticket", "spotlight", "split", "bold", "frame"],
+  tip: ["tilt", "people", "giant", "showcase", "tip", "frame", "split", "spotlight"],
+  stat: ["showcase", "trio", "tilt", "ticket", "burst", "spotlight", "split", "collage", "frame"],
+  list: ["stack", "features", "showcase", "tilt", "checklist", "split", "spotlight", "tape"],
+  steps: ["stack", "steps"],
+  question: ["giant", "tilt", "question", "frame", "collage", "bold"],
   versus: ["versus"],
 };
+/** The app-ad layouts: dealt first, so a fresh batch leads with them */
+export const isPro = (l: LayoutId) => PRO_LAYOUTS.some((p) => p.id === l);
 export const layoutsFor = (shape: Shape, c?: Content): LayoutId[] =>
   shape === "question" && c?.titleA && c?.titleB ? ["versus"] : FITS[shape];
 
 /** Brand palettes come up more often */
+/**
+ * How many different posters a category can make: every post in every layout
+ * that fits it, in every palette (per size; shops, art and seeds add more).
+ */
+export function posterVariety(cat: CategoryId | "all" = "all"): number {
+  const pool = cat === "all" ? POSTS : POSTS.filter((p) => p.cat === cat);
+  return pool.reduce((n, p) => n + layoutsFor(p.shape, p as Content).length, 0) * PALETTES.length;
+}
+
 const PALETTE_WEIGHTS: Record<string, number> = {
+  white: 12,
   ink: 4,
   cream: 4,
   sunrise: 3,
@@ -199,7 +214,10 @@ export function generateBatch(
     const post = deck[i % deck.length];
     // Deal layouts per shape so neighbours look different
     let fits = used.get(post.shape);
-    if (!fits?.length) fits = [...FITS[post.shape]].sort(() => r() - 0.5);
+    if (!fits?.length) {
+      const all = [...FITS[post.shape]].sort(() => r() - 0.5);
+      fits = [...all.filter(isPro), ...all.filter((l) => !isPro(l))];
+    }
     const layout = fits.shift()!;
     used.set(post.shape, fits);
     out.push(choose(post, Math.floor(r() * 2 ** 31), i, layout));
@@ -293,7 +311,7 @@ export const SHAPE_TEMPLATE: Record<Shape, string> = {
 
 /* ───────────── colour helpers ───────────── */
 
-function luma(hex: string): number {
+export function luma(hex: string): number {
   const h = hex.replace("#", "");
   const f =
     h.length === 3
@@ -332,7 +350,7 @@ const CLIP_COLORS: ClipColors = {
 
 /* ───────────── building blocks ───────────── */
 
-interface G {
+export interface G {
   k: Kit;
   c: Content;
   shape: Shape;
@@ -506,7 +524,7 @@ function sprinkle(
   ];
 }
 
-function background(g: G, plain = false): Background {
+export function background(g: G, plain = false): Background {
   const { k } = g;
   if (plain) return { color: k.P.bg };
   const v = g.r();
@@ -552,7 +570,7 @@ const toneOf = (k: Kit): Tone => ({
  * Builds a text column between top and bottom, shrinking the type until it
  * fits, then centres it (valign 0.5) or keeps it at the top (0).
  */
-function column(
+export function column(
   g: G,
   x: number,
   w: number,
@@ -575,7 +593,7 @@ function column(
 }
 
 /** The words of a post, as its shape wants them */
-function words(
+export function words(
   g: G,
   st: Stack,
   align: TextEl["align"],
@@ -586,6 +604,7 @@ function words(
     points?: boolean;
     tone?: Tone;
     noEyebrow?: boolean;
+    noBody?: boolean;
   } = {},
 ): (El | null)[] {
   const { k, c, shape } = g;
@@ -635,11 +654,11 @@ function words(
   const sb = Math.max(s, 0.86);
   if (o.points && pts.length)
     els.push(...k.checks(st, pts.slice(0, 5), t.ink, t.accent, 30 * sb, align));
-  else els.push(k.body(st, c.body, align, 3, 31 * sb, t.muted));
+  else if (!o.noBody) els.push(k.body(st, c.body, align, 3, 31 * sb, t.muted));
   return els;
 }
 
-function ctaIn(g: G, st: Stack, align: "left" | "center", gap = 26): El | null {
+export function ctaIn(g: G, st: Stack, align: "left" | "center", gap = 26): El | null {
   const { k, c } = g;
   if (!c.cta.trim()) return null;
   const el = k.cta(
@@ -672,7 +691,7 @@ function linkIn(
   });
 }
 
-const scene = (
+export const scene = (
   g: G,
   bg: Background,
   els: (El | null | undefined)[],
@@ -690,7 +709,7 @@ const scene = (
 
 /* ───────────── layouts ───────────── */
 
-const LAYOUT_FNS: Record<LayoutId, (g: G) => Scene> = {
+const LAYOUT_FNS: Record<Exclude<LayoutId, ProLayoutId>, (g: G) => Scene> = {
   spotlight(g) {
     const { k } = g;
     const { W, H, u, pad } = k;
@@ -1889,7 +1908,7 @@ export function renderChoice(choice: GenChoice, o: RenderOpts): Design {
   };
   const fits = layoutsFor(choice.shape, choice.content);
   const layout = fits.includes(choice.layout) ? choice.layout : fits[0];
-  const s = LAYOUT_FNS[layout](g);
+  const s = isPro(layout) ? PRO_LAYOUT_FNS[layout as ProLayoutId](g) : LAYOUT_FNS[layout as Exclude<LayoutId, ProLayoutId>](g);
   return {
     width: o.format.width,
     height: o.format.height,

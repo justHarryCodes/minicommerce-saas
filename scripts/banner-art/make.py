@@ -3,7 +3,7 @@ Text is NOT drawn here: the app and web draw captions over the clear left side."
 import sys, os
 from PIL import Image, ImageDraw, ImageFilter, ImageChops, ImageOps
 
-SRC = sys.argv[1]          # folder with 1.jpg..20.jpg, a.jpg, b.jpg
+SRC = sys.argv[1] if len(sys.argv) > 1 else ''   # folder with 1.jpg..32.jpg, a.jpg, b.jpg
 OUTS = sys.argv[2:]        # folders to write banners/*.webp into
 
 def hexrgb(h): h = h.lstrip('#'); return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
@@ -97,7 +97,8 @@ def bg(size, c1, c2, glow_c, ring_c, cx=0.76):
     b = glow(b, (int(size[0] * cx), int(size[1] * 0.5)), int(size[1] * 0.62), glow_c)
     return rings(b, (int(size[0] * cx), int(size[1] * 0.5)), ring_c)
 
-logo = Image.open(sys.argv[0].rsplit('/', 1)[0] + '/duka-icon-cream.png').convert('RGBA')
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets')
+logo = Image.open(os.path.join(ASSETS, 'duka-icon-cream.png')).convert('RGBA')
 
 BANNERS = {
     'hero-gadgets': lambda: place(bg(HERO, '#09090B', '#27272A', '#F6921E', '#F6921E'), cutout(src('b.jpg')), 0.75, 0.86),
@@ -126,14 +127,19 @@ def square(im, size=240):
     l = (im.size[0] - s) // 2; t = (im.size[1] - s) // 2
     return im.crop((l, t, l + s, t + s)).resize((size, size), Image.LANCZOS)
 
-for name, make in BANNERS.items():
-    art = make()
-    for o in OUTS:
-        os.makedirs(o, exist_ok=True)
-        art.resize((art.size[0] * 4 // 5, art.size[1] * 4 // 5), Image.LANCZOS).save(f'{o}/{name}.webp', 'WEBP', quality=82, method=6)
-    print('banner', name)
-for name, make in TILES.items():
-    t = square(make())
-    for o in OUTS:
-        t.save(f'{o}/{name}.webp', 'WEBP', quality=80, method=6)
-    print('tile', name)
+def main():
+  for name, make in BANNERS.items():
+      art = make()
+      for o in OUTS:
+          os.makedirs(o, exist_ok=True)
+          art.resize((art.size[0] * 4 // 5, art.size[1] * 4 // 5), Image.LANCZOS).save(f'{o}/{name}.webp', 'WEBP', quality=82, method=6)
+      print('banner', name)
+  for name, make in TILES.items():
+      t = square(make())
+      for o in OUTS:
+          t.save(f'{o}/{name}.webp', 'WEBP', quality=80, method=6)
+      print('tile', name)
+
+
+if __name__ == '__main__':
+    main()

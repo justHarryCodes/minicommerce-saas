@@ -19,7 +19,7 @@ export const BANNER_STATEMENTS = [
   image_url   TEXT,
   bg_color    TEXT NOT NULL DEFAULT '#09090B',
   text_tone   TEXT NOT NULL DEFAULT 'light' CHECK (text_tone IN ('light', 'dark')),
-  link_type   TEXT NOT NULL DEFAULT 'none' CHECK (link_type IN ('none', 'category', 'store', 'product', 'url')),
+  link_type   TEXT NOT NULL DEFAULT 'none' CHECK (link_type IN ('none', 'category', 'store', 'product', 'url', 'app')),
   link_value  TEXT,
   sort_order  INTEGER NOT NULL DEFAULT 0,
   is_active   BOOLEAN NOT NULL DEFAULT true,
@@ -37,6 +37,14 @@ let ready: Promise<void> | null = null;
 export function ensureBannerTable(): Promise<void> {
   ready ??= (async () => {
     for (const s of BANNER_STATEMENTS) await query(s);
+    // Tables made before banners could open app screens
+    const def = await queryOne<{ def: string }>(
+      "SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid = 'marketplace_banners'::regclass AND conname = 'marketplace_banners_link_type_check'",
+    );
+    if (def && !def.def.includes("'app'")) {
+      await query("ALTER TABLE marketplace_banners DROP CONSTRAINT marketplace_banners_link_type_check");
+      await query("ALTER TABLE marketplace_banners ADD CONSTRAINT marketplace_banners_link_type_check CHECK (link_type IN ('none', 'category', 'store', 'product', 'url', 'app'))");
+    }
   })().catch((e) => {
     ready = null;
     throw e;

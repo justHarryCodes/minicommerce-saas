@@ -7,7 +7,7 @@ import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { ArrowDown, ArrowUp, Eye, EyeOff, ImagePlus, Loader2, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { BANNER_PLACEMENTS, isLive, type Banner, type BannerPlacement, type PlacementBanners } from "@/lib/banners-shared";
+import { APP_SCREENS, BANNER_PLACEMENTS, isLive, type Banner, type BannerPlacement, type PlacementBanners } from "@/lib/banners-shared";
 
 type All = Record<BannerPlacement, PlacementBanners>;
 const card = "rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900";
@@ -70,6 +70,7 @@ const linkHint: Record<Banner["link_type"], string> = {
   store: "The store's link name, e.g. mama-put (from mama-put.dukanigeria.com)",
   product: "storeSlug/productId, e.g. mama-put/2f6c…",
   url: "https://…",
+  app: "",
 };
 
 function describeLink(b: Banner): string {
@@ -78,6 +79,7 @@ function describeLink(b: Banner): string {
     case "store": return `Store: ${b.link_value}`;
     case "product": return `Product: ${b.link_value}`;
     case "url": return b.link_value ?? "";
+    case "app": return `App: ${APP_SCREENS.find((s) => s.id === b.link_value)?.label ?? b.link_value}`;
     default: return "No link";
   }
 }
@@ -324,7 +326,8 @@ function BannerEditor({ placement, banner, onClose, onSaved }: { placement: Bann
           </Field>
 
           <Field label="When tapped, open">
-            <select className={input} value={b.link_type} onChange={(e) => { const t = e.target.value as Banner["link_type"]; setB((x) => ({ ...x, link_type: t, link_value: t === "category" ? CATEGORIES[0] : "" })); }}>
+            <select className={input} value={b.link_type} onChange={(e) => { const t = e.target.value as Banner["link_type"]; setB((x) => ({ ...x, link_type: t, link_value: t === "category" ? CATEGORIES[0] : t === "app" ? APP_SCREENS[0].id : "" })); }}>
+              <option value="app">A screen in the app</option>
               <option value="category">A category</option>
               <option value="store">A store</option>
               <option value="product">A product</option>
@@ -333,8 +336,12 @@ function BannerEditor({ placement, banner, onClose, onSaved }: { placement: Bann
             </select>
           </Field>
           {b.link_type !== "none" && (
-            <Field label={b.link_type === "category" ? "Category" : b.link_type === "store" ? "Store" : b.link_type === "product" ? "Product" : "Link"}>
-              {b.link_type === "category" ? (
+            <Field label={b.link_type === "app" ? "Screen" : b.link_type === "category" ? "Category" : b.link_type === "store" ? "Store" : b.link_type === "product" ? "Product" : "Link"}>
+              {b.link_type === "app" ? (
+                <select className={input} value={b.link_value ?? APP_SCREENS[0].id} onChange={(e) => set("link_value", e.target.value)}>
+                  {APP_SCREENS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                </select>
+              ) : b.link_type === "category" ? (
                 <select className={input} value={b.link_value ?? ""} onChange={(e) => set("link_value", e.target.value)}>
                   {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
                 </select>

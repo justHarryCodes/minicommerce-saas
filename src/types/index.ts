@@ -234,6 +234,7 @@ export interface Reel {
   duration_seconds: number | null
   view_count: number
   share_count: number
+  like_count?: number
   is_active: boolean
   is_featured: boolean
   created_at: string

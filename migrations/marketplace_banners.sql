@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS marketplace_banners (
   image_url   TEXT,
   bg_color    TEXT NOT NULL DEFAULT '#09090B',
   text_tone   TEXT NOT NULL DEFAULT 'light' CHECK (text_tone IN ('light', 'dark')),
-  link_type   TEXT NOT NULL DEFAULT 'none' CHECK (link_type IN ('none', 'category', 'store', 'product', 'url')),
+  link_type   TEXT NOT NULL DEFAULT 'none' CHECK (link_type IN ('none', 'category', 'store', 'product', 'url', 'app')),
   link_value  TEXT,
   sort_order  INTEGER NOT NULL DEFAULT 0,
   is_active   BOOLEAN NOT NULL DEFAULT true,
@@ -23,3 +23,7 @@ CREATE TABLE IF NOT EXISTS marketplace_banners (
   updated_by  TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_marketplace_banners_placement ON marketplace_banners (placement, sort_order);
+
+-- Banners that open a screen in the Duka app (existing tables)
+ALTER TABLE marketplace_banners DROP CONSTRAINT IF EXISTS marketplace_banners_link_type_check;
+ALTER TABLE marketplace_banners ADD CONSTRAINT marketplace_banners_link_type_check CHECK (link_type IN ('none', 'category', 'store', 'product', 'url', 'app'));

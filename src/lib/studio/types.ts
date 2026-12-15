@@ -73,6 +73,10 @@ export interface TextEl extends Base {
   upper?: boolean;
   /** Letter spacing in px */
   tracking?: number;
+  /** A rounded highlight behind the *starred* words */
+  accentBg?: string;
+  /** Starred words fade from `accent` to this colour */
+  accentTo?: string;
 }
 
 export interface ImageEl extends Base {
@@ -89,6 +93,8 @@ export interface ImageEl extends Base {
   fit?: "cover" | "contain";
   ring?: { color: string; width: number };
   shadow?: boolean;
+  /** A soft shadow that follows the picture's shape (transparent PNGs) */
+  drop?: boolean;
 }
 
 export interface LogoEl extends Base {
@@ -167,7 +173,7 @@ export interface IconEl extends Base {
   pad?: number;
 }
 
-export type PhoneScreen = "store" | "checkout" | "orders" | "chat";
+export type PhoneScreen = "store" | "checkout" | "orders" | "chat" | "product" | "paid" | "grid" | "cart" | "track";
 
 export interface PhoneItem {
   name: string;
@@ -193,6 +199,8 @@ export interface PhoneEl extends Base {
   chat?: ChatLine[];
   total?: string;
   shadow?: boolean;
+  /** "titanium": a metal rim with side buttons, like a current flagship */
+  frame?: "black" | "titanium" | "light";
 }
 
 /** A phone notification: "New order · ₦18,500". Height is w × 0.24. */
@@ -306,7 +314,7 @@ export interface ClipColors {
   light: string;
 }
 
-export type DecoKind = "blob" | "rays" | "squiggle" | "arrow" | "sparkles" | "dots" | "rings" | "zigzag" | "underline" | "plus" | "wave" | "corners" | "halftone" | "stars";
+export type DecoKind = "swoosh" | "orbit" | "slabs" | "glowline" | "seal" | "hangtag" | "pinbadge" | "ribbon" | "blob" | "rays" | "squiggle" | "arrow" | "sparkles" | "dots" | "rings" | "zigzag" | "underline" | "plus" | "wave" | "corners" | "halftone" | "stars";
 
 /** A decorative shape that fills its box */
 export interface DecoEl extends Base {
@@ -321,9 +329,38 @@ export interface DecoEl extends Base {
   seed?: number;
   /** Line width for strokes (defaults to the box size) */
   line?: number;
+  /** Words on a badge ("seal", "hangtag", "pinbadge", "ribbon") */
+  text?: string;
+  text2?: string;
+  /** Badge text colours */
+  ink?: string;
+  ink2?: string;
 }
 
-export type El = ClipEl | DecoEl | RectEl | CircleEl | TextEl | ImageEl | LogoEl | QrEl | PillEl | BadgeEl | ConfettiEl | IconEl | PhoneEl | ToastEl | BubbleEl | BarsEl | RingEl | ProductEl | MarqueeEl;
+export type UiKind = "search" | "cart" | "paid" | "link" | "callout" | "stat" | "delivery" | "feature" | "notify" | "social" | "product" | "info";
+
+/**
+ * A floating piece of app UI (the cards that hover around phones in app
+ * ads). Height depends on the kind: see UI_RATIO in render.ts.
+ */
+export interface UiEl extends Base {
+  type: "ui";
+  kind: UiKind;
+  x: number;
+  y: number;
+  w: number;
+  title?: string;
+  sub?: string;
+  value?: string;
+  img?: string;
+  icon?: string;
+  /** Bullet lines ("info") or ingredient-style chips ("product") */
+  points?: string[];
+  accent: string;
+  dark?: boolean;
+}
+
+export type El = UiEl | ClipEl | DecoEl | RectEl | CircleEl | TextEl | ImageEl | LogoEl | QrEl | PillEl | BadgeEl | ConfettiEl | IconEl | PhoneEl | ToastEl | BubbleEl | BarsEl | RingEl | ProductEl | MarqueeEl;
 
 export type PatternKind = "dots" | "slant" | "ankara" | "wheels" | "adire" | "grid";
 

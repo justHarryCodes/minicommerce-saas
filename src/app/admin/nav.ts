@@ -32,6 +32,7 @@ export const ADMIN_NAV: { label: string; items: AdminNavItem[] }[] = [
     items: [
       { href: "/admin/vendors", label: "Vendors", icon: Users, keywords: "stores sellers suspend approve" },
       { href: "/admin/verifications", label: "Verifications", icon: BadgeCheck, keywords: "verify verified badge cac id kyc trust documents" },
+      { href: "/admin/promotions", label: "Promotions", icon: Megaphone, keywords: "ads sponsored featured banner boost duka app review refund" },
       { href: "/admin/plans", label: "Plans", icon: CreditCard, keywords: "pricing subscription features" },
       { href: "/admin/transfers", label: "Transfers", icon: ArrowLeftRight, keywords: "bank transfer confirm payments" },
       { href: "/admin/duka-pay", label: "Duka Pay", icon: Wallet, keywords: "payouts split paystack" },

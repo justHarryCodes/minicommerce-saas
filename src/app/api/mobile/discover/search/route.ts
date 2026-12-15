@@ -3,6 +3,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { normalizeState } from "@/lib/nigeria";
 import { marketSearch, SORTS, type SearchSort } from "@/lib/market-search";
 import { trustFor } from "@/lib/store-trust";
+import { livePromotions, sponsoredFor } from "@/lib/promotions";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,18 @@ export async function GET(req: NextRequest) {
     });
     const trust = await trustFor(result.stores.map((s) => s.store_id)).catch(() => new Map());
     const stores = result.stores.map((s) => ({ ...s, badges: trust.get(s.store_id)?.badges ?? [] }));
-    return NextResponse.json({ ...result, stores }, { headers: { "Cache-Control": "public, max-age=30" } });
+    // Page one of a plain search: up to two matching sponsored products on top, labelled
+    let products: (typeof result.products[number] & { sponsored?: boolean; promo_id?: string })[] = result.products;
+    const q = (sp.get("q") ?? "").trim();
+    if (q && sort === "relevance" && (num("page") ?? 1) <= 1 && (!category || category === "All") && num("min") == null && num("max") == null && sp.get("deals") !== "1") {
+      const live = await livePromotions(normalizeState(sp.get("state"))).catch(() => null);
+      const top = live ? sponsoredFor(q, live.products) : [];
+      if (top.length) {
+        const ids = new Set(top.map((p) => p.product_id));
+        products = [...top.map((p) => ({ ...p, sponsored: true })), ...result.products.filter((p) => !ids.has(p.product_id))];
+      }
+    }
+    return NextResponse.json({ ...result, products, stores }, { headers: { "Cache-Control": "public, max-age=30" } });
   } catch (e) {
     console.error("[market-search] failed", e);
     return NextResponse.json({ error: "Search failed" }, { status: 500 });

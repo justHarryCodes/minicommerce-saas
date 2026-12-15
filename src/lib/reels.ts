@@ -1,6 +1,7 @@
 import { query } from "@/lib/db";
 import { getOrSet, reelKey, TTL } from "@/lib/redis";
 import type { Reel } from "@/types";
+import { ensureReelLikes } from "@/lib/reel-likes";
 
 const DISCOVER_TTL = 900; // 15 minutes — reels don't change frequently
 
@@ -50,6 +51,8 @@ function interleaveByStore(reels: Reel[]): Reel[] {
 // no single store dominates, Cloudinary URLs optimized for mobile playback.
 // Shared by GET /api/discover/reels and the web Discover page's story strip.
 export async function getTrendingReels(): Promise<Reel[]> {
+  // like_count comes with r.* once the column exists
+  await ensureReelLikes().catch(() => {});
   const raw = await getOrSet<Reel[]>(
     reelKey.trending(),
     async () =>

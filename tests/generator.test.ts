@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CLIPS, CLIP_NAMES, clipByName, clipsFor } from "@/lib/studio/clipart";
-import { LAYOUTS, generateBatch, layoutsFor, renderChoice, reroll, fromContent, type GenChoice } from "@/lib/studio/generator";
+import { LAYOUTS, generateBatch, isPro, posterVariety, layoutsFor, renderChoice, reroll, fromContent, type GenChoice } from "@/lib/studio/generator";
 import { ICON_NAMES } from "@/lib/studio/icons";
 import { approxMeasure, layoutText } from "@/lib/studio/layout";
 import { CATEGORIES, POSTS, postById } from "@/lib/studio/posts";
@@ -53,6 +53,10 @@ describe("clip art", () => {
 });
 
 describe("posts", () => {
+  it("can make well over 10,000 different posters per size", () => {
+    expect(posterVariety()).toBeGreaterThanOrEqual(10_000);
+    for (const c of CATEGORIES) expect(posterVariety(c.id), c.id).toBeGreaterThanOrEqual(500);
+  });
   it("covers every category with plenty of posts", () => {
     for (const c of CATEGORIES) expect(POSTS.filter((p) => p.cat === c.id).length, c.id).toBeGreaterThanOrEqual(10);
     expect(new Set(POSTS.map((p) => p.id)).size).toBe(POSTS.length);
@@ -172,5 +176,27 @@ describe("zip", () => {
     const eocd = text.lastIndexOf("PK\u0005\u0006");
     expect(eocd).toBeGreaterThan(0);
     expect(bytes[eocd + 10]).toBe(2);
+  });
+});
+
+describe("app-ad layouts", () => {
+  it("every 3D sticker and cut-out they draw is in /public", async () => {
+    const { existsSync } = await import("node:fs");
+    const { STICKERS_3D, D3 } = await import("../src/lib/studio/pro-layouts");
+    for (const n of STICKERS_3D) expect(existsSync(`public${D3(n)}`), n).toBe(true);
+    for (const f of ["bags", "fashion"]) expect(existsSync(`public/studio/cutouts/${f}.png`)).toBe(true);
+    expect(existsSync("public/studio/3d/LICENSE-fluent-emoji.txt")).toBe(true);
+  });
+
+  it("every product photo and cut-out drawn in a poster is in /public", async () => {
+    const { existsSync } = await import("node:fs");
+    const files = new Set<string>();
+    const walk = (v: unknown) => {
+      if (typeof v === "string" && /^\/(studio|banners)\/.+\.(png|webp)$/.test(v)) files.add(v);
+      else if (v && typeof v === "object") Object.values(v).forEach(walk);
+    };
+    for (const g of generateBatch("all", 11, 300).filter((g) => isPro(g.layout))) walk(renderChoice(g, { format: FORMATS[0], measure: approxMeasure }));
+    expect([...files].some((f) => f.includes("/studio/products/"))).toBe(true);
+    for (const f of files) expect(existsSync(`public${f}`), f).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
-// All Paystack payments go through here: orders, subscriptions and theme
-// purchases.
+// All Paystack payments go through here: orders, subscriptions, theme
+// purchases and Duka app promotions.
 //
 //  • startPayment()   — one checkout per thing being paid for. Clicking "Pay"
 //                       again re-opens the same Paystack page instead of
@@ -22,8 +22,9 @@ import { markOrderPaidOnline } from './order-payments'
 import { fulfillSubscriptionPayment } from './billing-fulfillment'
 import { clearOwnedThemes } from './theme-access'
 import { DUKA_PAY_CHANNELS, feesFromCharge, splitFor } from './duka-pay'
+import { fulfillPromotion } from './promotions'
 
-export type PaymentKind = 'order' | 'subscription' | 'theme'
+export type PaymentKind = 'order' | 'subscription' | 'theme' | 'promotion'
 
 export interface PaymentAttempt {
   id: string
@@ -87,6 +88,8 @@ export const targets = {
   /** A yearly checkout is its own target, so it never reopens a monthly one */
   plan: (storeId: string, planId: string, cycle: 'monthly' | 'yearly' = 'monthly') =>
     `plan:${planId}:${storeId}${cycle === 'yearly' ? ':yearly' : ''}`,
+  /** One booking = one checkout */
+  promotion: (promotionId: string) => `promo:${promotionId}`,
 }
 
 export function subscriptionTypeOf(target: string): 'plan' | 'monthly' | 'setup_fee' {
@@ -291,6 +294,8 @@ async function applyPayment(a: PaymentAttempt): Promise<boolean> {
       const r = await fulfillSubscriptionPayment(a.reference, subscriptionTypeOf(a.target_id))
       return r.ok
     }
+    case 'promotion':
+      return fulfillPromotion(a.target_id.replace(/^promo:/, ''), a.reference)
   }
 }
 

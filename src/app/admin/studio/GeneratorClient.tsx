@@ -6,7 +6,7 @@ import toast from "react-hot-toast";
 import { canvasMeasure, ensureFonts, loadAssets } from "@/lib/studio/assets";
 import { CLIPS, drawClip } from "@/lib/studio/clipart";
 import { download, exportPng, exportVideo } from "@/lib/studio/export";
-import { LAYOUTS, SHAPE_TEMPLATE, fromContent, generateBatch, layoutsFor, newSeed, renderChoice, reroll, type GenChoice, type Reroll } from "@/lib/studio/generator";
+import { LAYOUTS, SHAPE_TEMPLATE, fromContent, generateBatch, layoutsFor, newSeed, posterVariety, renderChoice, reroll, type GenChoice, type Reroll } from "@/lib/studio/generator";
 import { approxMeasure } from "@/lib/studio/layout";
 import { CATEGORIES, categoryById, type CategoryId, type Shape } from "@/lib/studio/posts";
 import { EMPTY_CONTENT, FORMATS, PALETTES, formatById, type Content } from "@/lib/studio/presets";
@@ -274,6 +274,7 @@ export default function GeneratorClient() {
               >
                 <span className="block text-[13px] font-bold" style={{ color: "var(--text-primary)" }}>{x.name}</span>
                 <span className="block text-[11px]" style={{ color: "var(--text-muted)" }}>{x.blurb}</span>
+                <span className="block text-[10px] font-semibold tabular-nums" style={{ color: "var(--text-muted)" }}>{posterVariety(x.id).toLocaleString("en-NG")} designs per size</span>
               </button>
             ))}
           </div>

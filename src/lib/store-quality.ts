@@ -9,6 +9,7 @@
 //   Interest   25  what shoppers do after seeing the store in the app, and orders
 //   Fresh      10  products added recently
 //   New store  +8  for its first 30 days, so new stores get seen
+//   Plan perk  +6  plans with "Priority in the Duka app" (discovery_boost)
 //   Penalty   -15  when many recent orders are cancelled
 import { query, queryOne } from "./db";
 import { ensureDiscoveryTable } from "./discovery-stats";
@@ -60,7 +61,10 @@ export async function refreshStoreQuality(force = false): Promise<{ stores: numb
               MAX(p.created_at) FILTER (WHERE p.is_active) AS last_added,
               (s.logo_url IS NOT NULL) AS has_logo,
               s.verified_at IS NOT NULL AS verified,
-              s.created_at
+              s.created_at,
+              EXISTS (SELECT 1 FROM plans pl
+                       WHERE pl.id = s.current_plan_id AND s.plan_expires_at > NOW() AND pl.is_active AND pl.price_monthly > 0
+                         AND (pl.features IS NULL OR 'discovery_boost' = ANY(pl.features))) AS perk
          FROM stores s LEFT JOIN products p ON p.store_id = s.id
         WHERE s.is_active = true
         GROUP BY s.id
@@ -103,14 +107,15 @@ export async function refreshStoreQuality(force = false): Promise<{ stores: numb
                     WHEN c.last_added > NOW() - INTERVAL '30 days' THEN 6
                     WHEN c.last_added > NOW() - INTERVAL '90 days' THEN 3 ELSE 0 END) AS fresh,
               (CASE WHEN c.created_at > NOW() - INTERVAL '30 days' THEN 8 ELSE 0 END) AS newbie,
+              (CASE WHEN c.perk THEN 6 ELSE 0 END) AS perk,
               (CASE WHEN COALESCE(o.done, 0) >= 5 AND o.cancelled::float / NULLIF(o.done, 0) > 0.2 THEN -15 ELSE 0 END) AS penalty
          FROM cat c LEFT JOIN ord o ON o.store_id = c.store_id LEFT JOIN act a ON a.store_id = c.store_id LEFT JOIN rev rv ON rv.store_id = c.store_id
      ), up AS (
        INSERT INTO store_quality (store_id, score, parts, computed_at)
        SELECT store_id,
-              GREATEST(0, LEAST(100, catalogue + trust + interest + fresh + newbie + penalty)),
+              GREATEST(0, LEAST(100, catalogue + trust + interest + fresh + newbie + perk + penalty)),
               jsonb_build_object('catalogue', ROUND(catalogue::numeric, 1), 'trust', ROUND(trust::numeric, 1), 'interest', ROUND(interest::numeric, 1),
-                                 'fresh', fresh, 'new', newbie, 'penalty', penalty),
+                                 'fresh', fresh, 'new', newbie, 'plan', perk, 'penalty', penalty),
               NOW()
          FROM parts
        ON CONFLICT (store_id) DO UPDATE SET score = EXCLUDED.score, parts = EXCLUDED.parts, computed_at = EXCLUDED.computed_at

@@ -23,6 +23,8 @@ export type Feature =
   | 'automations'
   | 'broadcasts'
   | 'shopper_referrals'
+  | 'discovery_boost'
+  | 'promo_discount'
 
 export interface FeatureInfo {
   label: string
@@ -50,6 +52,8 @@ export const FEATURES: Record<Feature, FeatureInfo> = {
   pos: { label: 'Point of sale', pitch: 'Sell in person with a till that shares your online stock.' },
   broadcasts: { label: 'Broadcasts', pitch: 'Email your whole list in one go: new arrivals, sales and news.' },
   shopper_referrals: { label: 'Shopper referrals', pitch: 'Customers share their own link: friends get money off, they earn store credit.' },
+  discovery_boost: { label: 'Priority in the Duka app', pitch: 'Your store and products rank higher on the Duka app\'s Home, Nearby and search.' },
+  promo_discount: { label: '20% off promotions', pitch: 'Feature your store, products or banner in the Duka app for 20% less.' },
   automations: { label: 'Automatic follow-ups', pitch: 'Thank-you, review and "we miss you" emails sent for you, to bring buyers back.' },
 }
 

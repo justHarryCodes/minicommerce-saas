@@ -41,7 +41,7 @@ export interface HomeStores {
 const TZ = "Africa/Lagos";
 
 /** Shared columns: the store card plus four products (newest first for "fresh") */
-function storeSelect(productOrder: string) {
+export function storeSelect(productOrder: string) {
   return `s.id AS store_id, s.name AS store_name, s.slug AS store_slug, s.logo_url AS store_logo,
     COALESCE(s.primary_category, 'Other') AS category,
     NULLIF(CONCAT_WS(', ', NULLIF(TRIM(s.location_area), ''), CASE WHEN s.location_state = 'FCT' THEN 'Abuja' ELSE s.location_state END), '') AS place,
@@ -55,8 +55,22 @@ function storeSelect(productOrder: string) {
 }
 
 /** Stores worth showing: active, with at least three products in stock that have photos */
-const LISTABLE = `s.is_active = true AND (
+export const LISTABLE = `s.is_active = true AND (
   SELECT COUNT(*) FROM products p WHERE p.store_id = s.id AND p.is_active = true AND p.image_url IS NOT NULL AND p.stock_quantity > 0) >= 3`;
+
+/** Rows from storeSelect() as the app expects them */
+export const cleanRail = (rows: RailStore[]): RailStore[] =>
+  rows.map((r) => ({
+    store_id: r.store_id,
+    store_name: r.store_name,
+    store_slug: r.store_slug,
+    store_logo: mobileStoreLogo(r.store_logo),
+    category: r.category,
+    place: r.place,
+    product_count: Number(r.product_count),
+    new_count: Number(r.new_count),
+    products: (r.products ?? []).map((p) => ({ ...p, image_url: mobileProductImage(p.image_url) })),
+  }));
 
 export async function homeStores(state: NgState | null): Promise<HomeStores> {
   await Promise.all([ensureStoreLocation(), ensureDiscoveryTable(), ensureTrust(), qualityReady()]);
@@ -113,25 +127,12 @@ export async function homeStores(state: NgState | null): Promise<HomeStores> {
         ),
       ]);
 
-      const clean = (rows: RailStore[]): RailStore[] =>
-        rows.map((r) => ({
-          store_id: r.store_id,
-          store_name: r.store_name,
-          store_slug: r.store_slug,
-          store_logo: mobileStoreLogo(r.store_logo),
-          category: r.category,
-          place: r.place,
-          product_count: Number(r.product_count),
-          new_count: Number(r.new_count),
-          products: (r.products ?? []).map((p) => ({ ...p, image_url: mobileProductImage(p.image_url) })),
-        }));
-
       // Each store once on the page: trending wins, then fresh drops
-      const t = clean(trending);
+      const t = cleanRail(trending);
       const seen = new Set(t.slice(0, 8).map((s) => s.store_id));
-      const f = clean(fresh).filter((s) => !seen.has(s.store_id)).slice(0, 4);
+      const f = cleanRail(fresh).filter((s) => !seen.has(s.store_id)).slice(0, 4);
       f.forEach((s) => seen.add(s.store_id));
-      const n = clean(newcomers).filter((s) => !seen.has(s.store_id));
+      const n = cleanRail(newcomers).filter((s) => !seen.has(s.store_id));
       return { trending: t, fresh: f, newcomers: n };
     },
     300,

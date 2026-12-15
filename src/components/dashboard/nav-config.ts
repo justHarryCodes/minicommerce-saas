@@ -1,7 +1,7 @@
 // One map of the dashboard: the sidebar groups, the top bar's page title
 // and the ⌘K palette all read from here.
 import {
-  BarChart3, Boxes, Rocket, CalendarDays, CreditCard, FileText, Film, FolderTree, Gift, Layout, LayoutDashboard, Package, Palette,
+  BarChart3, Boxes, Megaphone, Rocket, CalendarDays, CreditCard, FileText, Film, FolderTree, Gift, Layout, LayoutDashboard, Package, Palette,
   MessageCircle, ScanBarcode, Settings, Share2, ShoppingBag, ShoppingCart, Star, Tag, Ticket, UserCog, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 import type { SocialName } from "@/components/SocialIcon";
@@ -42,6 +42,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/dashboard", label: "Overview", icon: LayoutDashboard, hint: "Your day at a glance", keywords: "home summary" },
       { href: "/dashboard/growth", label: "Growth", icon: Rocket, tag: "New", hint: "Reach more people and win repeat buyers", keywords: "marketing customers welcome offer pop-up popup list contacts audience share links grow sales" },
+      { href: "/dashboard/promote", label: "Promote", icon: Megaphone, tag: "New", hint: "Feature your store and products in the Duka app", keywords: "ads advertise advert sponsored boost featured banner duka app marketplace" },
       { href: "/dashboard/orders", label: "Orders", icon: ShoppingBag, hint: "See and update customer orders", keywords: "sales delivery" },
       { href: "/dashboard/pos", label: "Point of sale", icon: ScanBarcode, hint: "Record sales in your shop", keywords: "pos till in store" },
       { href: "/dashboard/bookings", label: "Bookings", icon: CalendarDays, hint: "Appointments customers booked", keywords: "appointments calendar" },

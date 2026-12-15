@@ -41,6 +41,7 @@ export interface Palette {
 // The first five follow the official brand kit (duka-brand/colors): Duka
 // Orange #F6921E, Market Gold #FBBF24, Ink #09090B, Cream #FFF7ED, Ember #B45309.
 export const PALETTES: Palette[] = [
+  { id: "white", name: "White & orange (brand)", bg: "#FFFFFF", bg2: "#FFF4E8", ink: "#09090B", muted: "#52525B", accent: "#F6921E", onAccent: "#09090B", accentInk: "#F27F0C", card: "#FFFFFF", cardInk: "#09090B", dark: false, pops: ["#F6921E", "#09090B", "#FBBF24"] },
   { id: "ink", name: "Duka ink (brand)", bg: "#09090B", bg2: "#18181B", ink: "#ffffff", muted: "#A1A1AA", accent: "#F6921E", onAccent: "#09090B", accentInk: "#F6921E", card: "#18181B", cardInk: "#ffffff", dark: true, pops: ["#F6921E", "#FBBF24", "#ffffff"] },
   { id: "sunrise", name: "Sunrise (brand)", bg: "#FBBF24", bg2: "#F6921E", ink: "#09090B", muted: "#3b2506", accent: "#09090B", onAccent: "#ffffff", accentInk: "#ffffff", card: "#ffffff", cardInk: "#09090B", dark: false, pops: ["#09090B", "#ffffff", "#B45309"] },
   { id: "cream", name: "Cream (brand)", bg: "#FFF7ED", bg2: "#FDEBD7", ink: "#09090B", muted: "#3F3F46", accent: "#F6921E", onAccent: "#09090B", accentInk: "#B45309", card: "#ffffff", cardInk: "#09090B", dark: false, pops: ["#F6921E", "#09090B", "#FBBF24"] },
@@ -108,7 +109,7 @@ export const STICKERS: { src: string; label: string; aspect: number }[] = [
 /** Width ÷ height of a sticker (1 when unknown) */
 export const stickerAspect = (src: string) => STICKERS.find((x) => x.src === src)?.aspect ?? 1;
 
-export type ScreenKind = "store" | "checkout" | "orders" | "chat";
+export type ScreenKind = "store" | "checkout" | "orders" | "chat" | "product" | "paid" | "grid" | "cart" | "track";
 
 /** Everything a template can show. Templates use the fields they need. */
 export interface Content {
