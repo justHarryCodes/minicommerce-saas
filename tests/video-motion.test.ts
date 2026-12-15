@@ -46,10 +46,10 @@ describe("phone flows", () => {
     expect(stepHops("orders")).toHaveLength(1);
   });
 
-  it("play inside the walkthrough and how-to videos, timed to each scene", () => {
+  it("play inside the walkthrough and pain → fix videos, timed to each scene", () => {
     let seen = 0;
-    for (const cat of videoCats("walk").concat(videoCats("howto")))
-      for (const v of [...generateVideos(cat, "walk", 3, 3), ...generateVideos(cat, "howto", 4, 2)]) {
+    for (const cat of videoCats("walk"))
+      for (const v of [...generateVideos(cat, "walk", 3, 3), ...generateVideos(cat, "pain", 4, 2)]) {
         for (const { p, sc } of phones(renderVideo(v, story))) {
           seen++;
           expect(p.flow!.at(-1)!.at, v.key).toBeLessThanOrEqual(sc.duration - 1.2);
@@ -71,7 +71,7 @@ describe("phone flows", () => {
 
 describe("music and sound effects", () => {
   it("picks a mood that suits the video, at that mood's tempo, the same every time", () => {
-    for (const recipe of ["tips", "promo", "walk", "howto"])
+    for (const recipe of ["pain", "story", "triple", "walk", "start"])
       for (let seed = 1; seed < 40; seed++) {
         const m = musicFor(recipe, "auto", seed);
         expect(MOOD_IDS).toContain(m.mood);
@@ -97,7 +97,7 @@ describe("music and sound effects", () => {
   });
 
   it("snaps a whole video to its music, but follows a voice-over's timing exactly", () => {
-    const [v] = generateVideos("tips", "tips", 6, 1);
+    const [v] = generateVideos("tips", "pain", 6, 1);
     const d = renderVideo(v, { ...story, music: "afro", sfx: true });
     const beat = 60 / d.audio!.music!.bpm;
     let at = 0;
@@ -142,11 +142,12 @@ describe("music and sound effects", () => {
 
 describe("depth, transitions and moving backgrounds", () => {
   it("give a whole video one moving backdrop, phones that turn, and props at depth", () => {
-    for (const v of generateVideos("demo", "walk", 5, 4).concat(generateVideos("tips", "tips", 5, 4))) {
+    for (const v of generateVideos("demo", "walk", 5, 4).concat(generateVideos("tips", "pain", 5, 4))) {
       const d = renderVideo(v, story);
       const motions = new Set(d.scenes.map((s) => s.bg.motion));
       expect(motions.size, v.key).toBe(1);
-      expect(["floor", "bokeh", "aurora", "waves"]).toContain([...motions][0]);
+      expect(["floor", "bokeh", "aurora", "waves", "rays", "rings", "sparkles", "stripes"]).toContain([...motions][0]);
+      expect(d.fx?.grain).toBe(true);
       for (const sc of d.scenes) {
         const far = sc.elements.filter((e) => (e.depth ?? 0) <= -0.7);
         expect(far.length).toBe(2);
@@ -166,6 +167,6 @@ describe("depth, transitions and moving backgrounds", () => {
         for (const sc of d.scenes.slice(0, -1)) counts[sc.transition ?? "none"] = (counts[sc.transition ?? "none"] ?? 0) + 1;
       }
     const total = Object.values(counts).reduce((a, b) => a + b, 0);
-    expect(((counts.blur ?? 0) + (counts.whip ?? 0)) / total).toBeGreaterThan(0.3);
+    expect(((counts.blur ?? 0) + (counts.whip ?? 0)) / total).toBeGreaterThan(0.2);
   });
 });

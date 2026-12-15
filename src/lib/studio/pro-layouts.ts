@@ -377,6 +377,18 @@ const PEOPLE: Record<"rider" | "shopper" | "coat" | "beanbag" | "pointer" | "han
   hand: { src: "/studio/people/hand.png", ratio: 677 / 1134, scale: 1.12, screen: { tl: [0.1567, 0.0169], tr: [0.5948, 0.0314], bl: [0.2456, 0.7905] } },
 };
 
+/** Harry, the storyteller in "Meet Harry" videos: one cut-out per pose (the sofa is cut at the photo's left edge) */
+const HARRY: Record<string, Person & { flushLeft?: boolean }> = {
+  hello: { src: "/studio/people/harry/hello.webp", ratio: 710 / 1100 },
+  phone: { src: "/studio/people/harry/phone.webp", ratio: 632 / 1100 },
+  sad: { src: "/studio/people/harry/sad.webp", ratio: 579 / 1100 },
+  shocked: { src: "/studio/people/harry/shocked.webp", ratio: 635 / 1100 },
+  cheer: { src: "/studio/people/harry/cheer.webp", ratio: 671 / 1100 },
+  box: { src: "/studio/people/harry/box.webp", ratio: 690 / 1100 },
+  unbox: { src: "/studio/people/harry/unbox.webp", ratio: 796 / 1100, scale: 0.92 },
+  sofa: { src: "/studio/people/harry/sofa.webp", ratio: 798 / 1100, flushLeft: true },
+};
+
 /* ───────────── layouts ───────────── */
 
 export const PRO_LAYOUT_FNS: Record<ProLayoutId, (g: G) => ReturnType<typeof scene>> = {
@@ -877,6 +889,41 @@ const STEP_SCREENS: Record<string, PhoneScreen> = {
 };
 
 export const VIDEO_SHOTS = {
+  /**
+   * A story's character: their cut-out photo rising into frame over a soft
+   * halo, a few words above. On a photo with a phone in hand, the phone
+   * shows a Duka screen (content.statLabel).
+   */
+  meet(g: G) {
+    const { k } = g;
+    const { W, H, u, pad, shape } = k;
+    const tall = shape === "tall";
+    const wide = shape === "wide";
+    const pose = g.c.icon.startsWith("harry:") ? HARRY[g.c.icon.slice(6)] : undefined;
+    const who: Person & { flushLeft?: boolean } = pose ?? PEOPLE[(g.c.icon in PEOPLE ? g.c.icon : "pointer") as keyof typeof PEOPLE];
+    const shop = shopFor(g);
+    const ph = Math.min(H * (wide ? 0.86 : tall ? 0.56 : 0.6) * (who.scale ?? 1), (W * (wide ? 0.46 : 0.86)) / who.ratio);
+    const pw = ph * who.ratio;
+    // A little off-centre, side picked per scene, so cuts between poses feel like new shots
+    const side = g.r() < 0.5 ? -1 : 1;
+    const px = who.flushLeft ? (wide ? W * 0.42 : 0) : wide ? W * 0.62 - pw / 2 : Math.max(0, Math.min(W - pw, (W - pw) / 2 + side * W * 0.06));
+    const py = H - ph;
+    const screen = who.screen ? { ...who.screen, phone: { screen: (g.c.statLabel || "store") as PhoneScreen, accent: k.brand, store: shop.store, items: shop.items } } : undefined;
+    const person: El = { type: "image", src: who.src, x: px, y: py, w: pw, h: ph, radius: 0, fit: "contain", drop: Boolean(screen), screen, depth: 0.1, motion: k.animated ? { enter: "rise", at: 0.05, dur: 1.1 } : undefined };
+    const halo: El = { type: "deco", kind: "blob", x: px + pw / 2 - pw * 0.62, y: py + ph * 0.04, w: pw * 1.24, h: pw * 1.24, color: alphaOf(k.brand, 0.24), seed: 5, depth: -0.3 };
+    const ring: El = { type: "deco", kind: "rings", x: px + pw / 2 - pw * 0.7, y: py - pw * 0.05, w: pw * 1.4, h: pw * 1.4, color: alphaOf(k.brand, 0.35), depth: -0.4, motion: k.animated ? { enter: "zoom", at: 0.2, dur: 1, loop: "pulse" } : undefined };
+    const textBottom = wide ? H - pad : Math.max(pad + 300 * u, py + ph * 0.06);
+    const text = kineticText(textBlock(g, pad, wide ? W * 0.44 : W - pad * 2, pad + 110 * u, textBottom, wide ? "left" : "center", { head: tall ? 100 : wide ? 80 : 88, lines: 3, cta: false, noBody: !g.c.body.trim() }));
+    return scene(g, proBg(g), tidy([
+      halo,
+      ring,
+      ...propCloud(g, wide ? W * 0.05 : W * 0.02, wide ? H * 0.55 : py + ph * 0.25, wide ? W * 0.3 : W * 0.96, wide ? H * 0.35 : ph * 0.5, 3, W * (wide ? 0.08 : 0.14)),
+      person,
+      ...header(g, true),
+      ...text,
+    ]));
+  },
+
   /** The hook: the headline lands word by word over a few floating props */
   kinetic(g: G) {
     const { k } = g;
@@ -885,7 +932,7 @@ export const VIDEO_SHOTS = {
     const wide = shape === "wide";
     const top = pad + 110 * u;
     const bottom = H * (tall ? 0.6 : wide ? 0.72 : 0.64);
-    const text = kineticText(textBlock(g, pad, W - pad * 2, top, bottom, "center", { head: tall ? 150 : wide ? 120 : 130, lines: 4, cta: false, noBody: !g.c.body.trim() }));
+    const text = kineticText(textBlock(g, pad, W - pad * 2, top, bottom, "center", { head: tall ? 108 : wide ? 90 : 96, lines: 4, cta: false, noBody: !g.c.body.trim() }));
     const area = tall ? [W * 0.06, H * 0.62, W * 0.88, H * 0.2] : [W * 0.06, H * 0.66, W * 0.88, H * 0.3];
     return scene(g, proBg(g), tidy([
       { type: "deco", kind: "blob", x: W * 0.15, y: H * (tall ? 0.6 : 0.6), w: W * 0.7, h: W * 0.5, color: alphaOf(k.brand, 0.14), seed: 4 },
@@ -917,7 +964,7 @@ export const VIDEO_SHOTS = {
         card(g, c1.kind, pad * 0.5, py + pw * 0.75, W * 0.46, c1.extra, 0.8),
         badge(W / 2 + pw * 0.5, py + pw * 0.05, 64 * u),
         ...header(g, true),
-        ...textBlock(g, pad, W - pad * 2, pad + 110 * u, py - 40 * u, "center", { head: 110, lines: 3, cta: false }),
+        ...textBlock(g, pad, W - pad * 2, pad + 110 * u, py - 40 * u, "center", { head: 80, lines: 3, cta: false }),
       ]));
     }
     const pw = wide ? H * 0.36 : W * 0.32;
@@ -929,7 +976,7 @@ export const VIDEO_SHOTS = {
       card(g, c1.kind, px - pw * 0.7, py + pw * 1.3, pw * 1.25, c1.extra, 0.8),
       badge(px, py + pw * 0.1, 56 * u),
       ...header(g),
-      ...textBlock(g, pad, px - pad * 1.6, pad + 110 * u, H - pad, "left", { head: wide ? 96 : 90, lines: 4, cta: false }),
+      ...textBlock(g, pad, px - pad * 1.6, pad + 110 * u, H - pad, "left", { head: wide ? 72 : 68, lines: 4, cta: false }),
     ]));
   },
 
@@ -953,7 +1000,7 @@ export const VIDEO_SHOTS = {
         ...propCloud(g, W * 0.02, py + pw * 0.9, W * 0.96, pw * 0.7, 2, W * 0.17),
         ph({}, (W - pw) / 2, py, pw),
         ...header(g, true),
-        ...kineticText(textBlock(g, pad, W - pad * 2, pad + 100 * u, py - 30 * u, "center", { head: 96, lines: 2, cta: false, noBody: true })),
+        ...kineticText(textBlock(g, pad, W - pad * 2, pad + 100 * u, py - 30 * u, "center", { head: 72, lines: 2, cta: false, noBody: true })),
       ]));
     }
     const pw = wide ? H * 0.38 : W * 0.36;
@@ -963,7 +1010,7 @@ export const VIDEO_SHOTS = {
       { type: "deco", kind: "blob", x: px - pw * 0.4, y: py + pw * 0.2, w: pw * 1.8, h: pw * 1.7, color: alphaOf(k.brand, 0.15), seed: 3 },
       ph({}, px, py, pw),
       ...header(g),
-      ...kineticText(textBlock(g, pad, px - pad * 1.8, pad + 110 * u, H - pad, "left", { head: wide ? 92 : 86, lines: 4, cta: false, noBody: true })),
+      ...kineticText(textBlock(g, pad, px - pad * 1.8, pad + 110 * u, H - pad, "left", { head: wide ? 70 : 66, lines: 4, cta: false, noBody: true })),
     ]));
   },
 
@@ -1005,7 +1052,7 @@ export const VIDEO_SHOTS = {
         phone(g, (W - pw) / 2, py, pw, "orders", shop, { motion: { enter: "rise", at: 0.1, dur: 0.8 } }),
         ...toasts(W * 0.07, py + pw * 0.25, W * 0.8),
         ...header(g, true),
-        ...kineticText(textBlock(g, pad, W - pad * 2, pad + 100 * u, py - 30 * u, "center", { head: 96, lines: 2, cta: false, noBody: true })),
+        ...kineticText(textBlock(g, pad, W - pad * 2, pad + 100 * u, py - 30 * u, "center", { head: 72, lines: 2, cta: false, noBody: true })),
       ]));
     }
     const pw = wide ? H * 0.38 : W * 0.34;
@@ -1017,7 +1064,7 @@ export const VIDEO_SHOTS = {
       phone(g, px, py, pw, "orders", shop, { motion: { enter: "rise", at: 0.1, dur: 0.8 } }),
       ...toasts(px - pw * 0.25, py + pw * 0.3, tw),
       ...header(g),
-      ...kineticText(textBlock(g, pad, px - pad * 1.8, pad + 110 * u, H - pad, "left", { head: wide ? 92 : 86, lines: 4, cta: false, noBody: true })),
+      ...kineticText(textBlock(g, pad, px - pad * 1.8, pad + 110 * u, H - pad, "left", { head: wide ? 70 : 66, lines: 4, cta: false, noBody: true })),
     ]));
   },
 
@@ -1069,7 +1116,7 @@ export const VIDEO_SHOTS = {
       ...propCloud(g, area[0], area[1], area[2], area[3], 3, W * (tall ? 0.18 : 0.12)),
       num,
       ...header(g, !wide),
-      ...textBlock(g, tx, tw, textTop, textBottom, wide ? "left" : "center", { head: tall ? 110 : 96, lines: 4, cta: false }),
+      ...textBlock(g, tx, tw, textTop, textBottom, wide ? "left" : "center", { head: tall ? 80 : 72, lines: 4, cta: false }),
     ]));
   },
 
@@ -1084,7 +1131,7 @@ export const VIDEO_SHOTS = {
     const top = pad + logoH + 70 * u;
     const textBottom = H * (tall ? 0.5 : wide ? 0.86 : 0.58);
     const link: El = { type: "text", x: pad, y: 0, w: wide ? W * 0.45 : W - pad * 2, text: c.link || "dukanigeria.com", size: 34 * u, font: "body", weight: 800, color: k.P.ink, align: wide ? "left" : "center", motion: k.m("fade") };
-    const words = textBlock(g, pad, wide ? W * 0.45 : W - pad * 2, top, textBottom, wide ? "left" : "center", { head: tall ? 120 : 100, lines: 3, noBody: true });
+    const words = textBlock(g, pad, wide ? W * 0.45 : W - pad * 2, top, textBottom, wide ? "left" : "center", { head: tall ? 88 : 76, lines: 3, noBody: true });
     // The address sits under the button
     const lastY = Math.max(...words.map((e) => ("y" in e ? (e.y as number) : 0)));
     const linkEl = { ...link, y: lastY + 100 * u } as El;

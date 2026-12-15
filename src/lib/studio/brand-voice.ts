@@ -7,9 +7,10 @@
 // and reused by every video (see audio-library.ts).
 
 export const BRAND_VOICE = {
-  name: "Liam",
-  /** ElevenLabs' voice "Liam" */
-  id: "TX3LPaxmHKxFdv7VOQHJ",
+  /** Shown in the Studio ("Read by …") */
+  name: "Duka's brand voice",
+  /** The ElevenLabs voice ID chosen for Duka */
+  id: "c6SfcYrb2t09NHXiT80T",
   /** Eleven v3: the most natural, conversational read (returns word timings too) */
   model: "eleven_v3",
   /**
@@ -49,3 +50,37 @@ export const SFX_PACK: SfxSpec[] = [
 ];
 
 export const sfxSpec = (id: string) => SFX_PACK.find((s) => s.id === id);
+
+/**
+ * ElevenLabs plans cap how many requests run at once (2 on the current
+ * plan), so the Studio never sends more than this together.
+ */
+export const ELEVEN_PARALLEL = 2;
+
+/** Runs `fn` over the items, at most `n` at a time, keeping their order */
+export async function inTurns<T, R>(items: T[], n: number, fn: (item: T, i: number) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i], i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
+  return out;
+}
+
+/**
+ * Calls ElevenLabs, waiting and trying again (up to 3 more times) when it
+ * says too many requests are running at once. A used-up quota is not retried.
+ */
+export async function elevenFetch(url: string, init: RequestInit): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, init);
+    if (res.status !== 429 || attempt >= 3) return res;
+    const body = await res.clone().text().catch(() => "");
+    if (!/concurrent|too_many|system_busy/i.test(body)) return res;
+    await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+  }
+}

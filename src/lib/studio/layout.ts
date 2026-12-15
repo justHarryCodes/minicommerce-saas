@@ -118,13 +118,21 @@ export class Stack {
   }
 }
 
-/** Shrinks a font size until the text fits within `maxLines` lines. */
+/**
+ * Shrinks a font size until the text fits within `maxLines` lines and no
+ * single word is wider than the box (a long word like "Screenshots" in big
+ * type would otherwise run off the edge). A too-wide word may shrink the
+ * text further than `min`, down to 40% of the base.
+ */
 export function fitSize(text: string, base: number, w: number, maxLines: number, font: TextEl["font"], weight: TextEl["weight"], measure: Measure, min = base * 0.55): number {
   let size = base;
-  while (size > min) {
+  const floor = Math.min(min, base * 0.4);
+  while (size > floor) {
     const l = layoutText({ text, size, font, weight, w }, measure);
-    if (l.lines.length <= maxLines) return size;
+    const fitsWide = l.lines.every((x) => x.w <= w + 0.5);
+    if (fitsWide && l.lines.length <= maxLines) return size;
+    if (fitsWide && size <= min) return min;
     size *= 0.92;
   }
-  return Math.max(min, size);
+  return Math.max(floor, size);
 }

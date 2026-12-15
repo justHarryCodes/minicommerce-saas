@@ -8,8 +8,9 @@
 // numbers, prices, testimonials or offers.
 
 import type { Content, Step } from "./presets";
+import { PAINS } from "./pains";
 
-export type CategoryId = "marketing" | "promo" | "onboarding" | "tips" | "features" | "seasonal" | "engagement" | "niches" | "awareness" | "learn" | "powered" | "ads" | "sales" | "biz" | "demo" | "relatable" | "culture" | "products" | "founder";
+export type CategoryId = "pain" | "marketing" | "promo" | "onboarding" | "tips" | "features" | "seasonal" | "engagement" | "niches" | "awareness" | "learn" | "powered" | "ads" | "sales" | "biz" | "demo" | "relatable" | "culture" | "products" | "founder";
 
 /** What kind of poster a post is; decides which layouts can show it */
 export type Shape = "hero" | "list" | "steps" | "stat" | "tip" | "promo" | "question" | "versus";
@@ -28,6 +29,7 @@ export interface Category {
 }
 
 export const CATEGORIES: Category[] = [
+  { id: "pain", name: "Pain → fix", blurb: "A seller headache, solved", brief: "Name one real headache Nigerian vendors have (price DMs, proof of payment, lost orders, “is it still available?”, “where is my order?”) in their own words, then the outcome they want. Sell the solution, then point to Duka. Very few words.", goal: "signups", clips: ["chat", "phone", "clock", "store"], shapes: ["hero"] },
   { id: "marketing", name: "Marketing", blurb: "Why sell online with Duka", brief: "Persuade Nigerian small business owners to open an online store on Duka. Focus on one clear benefit.", goal: "signups", clips: ["store", "phone", "stall", "rocket"], shapes: ["hero", "list", "stat"] },
   { id: "promo", name: "Promotional", blurb: "Free plan, Pro and Business", brief: "Promote Duka's plans: Free (₦0, no card), Pro (own .com, discount codes, cart reminders, analytics) or Business (big catalogue, staff accounts).", goal: "promo", clips: ["piggy", "globe", "tag", "megaphone"], shapes: ["promo", "hero"] },
   { id: "onboarding", name: "Vendor onboarding", blurb: "Set up and start selling", brief: "Help a new Duka vendor set up their store and get their first orders: practical steps.", goal: "education", clips: ["clipboard", "gear", "store", "phone"], shapes: ["steps", "list", "tip"] },
@@ -67,7 +69,19 @@ export const CHIPS = ["FREE STORE LINK", "DUKA PAY", "WHATSAPP SHOP BOT", "NEXT-
 
 const P = (cat: CategoryId, list: Omit<Post, "cat" | "id">[]): Post[] => list.map((p, i) => ({ ...p, cat, id: `${cat}-${i + 1}` }));
 
+/** Pain → fix posters, from the shared pain bank (pains.ts): the headache, and one line on the way out */
+const PAIN_CLIPS: Record<string, string[]> = {
+  "how-much": ["chat", "phone"], proof: ["card", "shield"], "lost-orders": ["chat", "clipboard"], asleep: ["moon", "bot"],
+  stock: ["box", "bell"], legit: ["shield", "seal"], "where-order": ["okada", "phone"], "website-cost": ["piggy", "store"],
+  records: ["chart", "clipboard"], status: ["phone", "chat"], "pay-options": ["card", "money"], carts: ["cart", "bell"],
+};
+const PAIN_POSTS: Post[] = PAINS.flatMap((p, i) => [
+  { id: `pain-${i * 2 + 1}`, cat: "pain" as const, shape: "hero" as const, ...(p.poster.eyebrow ? { eyebrow: p.poster.eyebrow } : {}), headline: p.poster.headline, body: p.poster.body, clips: PAIN_CLIPS[p.id] ?? ["store"] },
+  { id: `pain-${i * 2 + 2}`, cat: "pain" as const, shape: "hero" as const, ...(p.poster.eyebrow ? { eyebrow: p.poster.eyebrow } : {}), headline: p.hooks[p.hooks.length - 1].head, body: p.fix.head.replace(/\*/g, "") + ".", clips: PAIN_CLIPS[p.id] ?? ["store"] },
+]);
+
 export const POSTS: Post[] = [
+  ...PAIN_POSTS,
   ...P("marketing", [
     { shape: "hero", eyebrow: "For Nigerian sellers", headline: "Your business deserves a *real* online store", body: "Create yours on Duka for free. Share one link and take orders and payments in one place.", clips: ["store", "phone"] },
     { shape: "hero", headline: "Stop selling in the *DMs*", body: "Give customers a store they can browse, order and pay from, without 50 “how much?” messages.", clips: ["chat", "phone"] },

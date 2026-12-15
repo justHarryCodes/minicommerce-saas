@@ -411,7 +411,7 @@ export interface Background {
   tint?: string;
 }
 
-export type BgMotion = "floor" | "bokeh" | "aurora" | "waves";
+export type BgMotion = "floor" | "bokeh" | "aurora" | "waves" | "rays" | "rings" | "sparkles" | "stripes";
 
 export interface Scene {
   duration: number;
@@ -421,6 +421,8 @@ export interface Scene {
   transition?: Transition;
   /** Voice-over line for this scene (on-screen spelling: ₦, 24/7…) */
   vo?: string;
+  /** How the voice delivers the line (an Eleven v3 cue such as "sighs"; never shown) */
+  voTag?: string;
   /**
    * When each caption word is spoken (seconds into the scene), from the
    * voice-over's own timing. Without it, captions spread evenly.
@@ -436,12 +438,40 @@ export type Camera = "in" | "out" | "left" | "right";
 export type Transition = "fade" | "slide" | "cut" | "zoom" | "wipe" | "circle" | "push" | "blur" | "whip";
 
 /** Burned-in captions (the scene's voice-over, a few words at a time) */
+/**
+ * How burnt-in captions look: a dark box ("box"), outlined words ("bold"),
+ * the spoken word on a colour pill ("highlight"), one big word at a time
+ * ("word") or a quiet sentence-case line ("minimal").
+ */
+export type CaptionStyle = "box" | "bold" | "highlight" | "word" | "minimal";
+export const CAPTION_STYLES: { id: CaptionStyle; name: string }[] = [
+  { id: "box", name: "Box" },
+  { id: "bold", name: "Bold outline" },
+  { id: "highlight", name: "Highlight" },
+  { id: "word", name: "One word" },
+  { id: "minimal", name: "Minimal" },
+];
+
 export interface Captions {
   bg: string;
   color: string;
   hi: string;
   /** 0–1 down the canvas */
   y: number;
+  style?: CaptionStyle;
+  /** Text size, 1 = normal */
+  scale?: number;
+}
+
+/**
+ * The film look: grain, a soft vignette, warm light leaks washing over each
+ * cut, and a light streak across the opening shot.
+ */
+export interface Cinematic {
+  grain?: boolean;
+  vignette?: boolean;
+  leaks?: boolean;
+  streak?: boolean;
 }
 
 export type MusicMood = "afro" | "amapiano" | "pop" | "chill";
@@ -461,9 +491,13 @@ export interface Design {
   easing: Easing;
   captions?: Captions;
   audio?: Soundtrack;
+  /** Videos: a film look over every frame */
+  fx?: Cinematic;
 }
 
 export const MAX_SECONDS = 60;
+/** Videos run at least this long (30 to 60 seconds) */
+export const MIN_SECONDS = 30;
 export const TRANSITION = 0.5;
 export const FPS = 30;
 

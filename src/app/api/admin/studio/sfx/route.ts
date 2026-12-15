@@ -3,7 +3,7 @@ import { z } from "zod";
 import { verifyAdminSession } from "@/lib/admin-auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getClip, hasClips, saveClip, sfxClipId } from "@/lib/studio/audio-library";
-import { SFX_PACK, sfxSpec } from "@/lib/studio/brand-voice";
+import { SFX_PACK, elevenFetch, sfxSpec } from "@/lib/studio/brand-voice";
 
 // Studio: the brand sound pack (whoosh, talking drum, pop, tap, ka-ching,
 // notification), made once with ElevenLabs Sound Effects and saved in the
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
 
   try {
-    const res = await fetch("https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128", {
+    const res = await elevenFetch("https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128", {
       method: "POST",
       headers: { "xi-api-key": key, "Content-Type": "application/json" },
       body: JSON.stringify({ text: spec.prompt, duration_seconds: spec.seconds, prompt_influence: 0.6 }),

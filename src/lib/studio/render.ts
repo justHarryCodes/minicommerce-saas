@@ -197,6 +197,71 @@ function drawMotion(ctx: Ctx, bg: Background, W: number, H: number, t: number) {
       }
       break;
     }
+    case "rays": {
+      // Soft light rays turning slowly behind everything
+      const cx = W / 2, cy = H * 0.42;
+      const R = Math.hypot(W, H);
+      const n = 14;
+      ctx.translate(cx, cy);
+      ctx.rotate(t * 0.06);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU;
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.6);
+        g.addColorStop(0, withAlpha(tint, 0.12));
+        g.addColorStop(1, withAlpha(tint, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, R, a, a + (TAU / n) * 0.45);
+        ctx.closePath();
+        ctx.fill();
+      }
+      break;
+    }
+    case "rings": {
+      // Rings spreading out from the middle, like a pulse
+      const cx = W / 2, cy = H * 0.45;
+      const R = Math.hypot(W, H) * 0.6;
+      ctx.lineWidth = 3 * u;
+      for (let i = 0; i < 6; i++) {
+        const p = (i / 6 + t * 0.08) % 1;
+        ctx.strokeStyle = withAlpha(tint, 0.22 * (1 - p));
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(1, R * p), 0, TAU);
+        ctx.stroke();
+      }
+      break;
+    }
+    case "sparkles": {
+      // Little four-point sparkles drifting up and twinkling
+      for (let i = 0; i < 26; i++) {
+        const sp = (18 + ((i * 53) % 30)) * u;
+        const x = W * ((i * 0.381) % 1) + Math.sin(t * 0.7 + i) * 12 * u;
+        const y = H + 40 * u - ((i * 0.613 * H + t * sp) % (H + 80 * u));
+        const tw = 0.5 + 0.5 * Math.sin(t * 2.4 + i * 1.7);
+        const r = (6 + ((i * 7) % 9)) * u * (0.6 + tw * 0.6);
+        ctx.fillStyle = withAlpha(i % 4 === 0 ? "#FFFFFF" : tint, 0.18 + tw * 0.25);
+        ctx.beginPath();
+        ctx.moveTo(x, y - r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.quadraticCurveTo(x, y, x, y + r);
+        ctx.quadraticCurveTo(x, y, x - r, y);
+        ctx.quadraticCurveTo(x, y, x, y - r);
+        ctx.fill();
+      }
+      break;
+    }
+    case "stripes": {
+      // Wide diagonal bands sliding slowly across
+      const s = 220 * u;
+      const o = (t * 40 * u) % (s * 2);
+      ctx.fillStyle = withAlpha(tint, 0.07);
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate(-0.5);
+      const R = Math.hypot(W, H);
+      for (let x = -R - s * 2 + o; x < R; x += s * 2) ctx.fillRect(x, -R, s, R * 2);
+      break;
+    }
     case "waves": {
       // Layered waves along the bottom, the nearer ones quicker
       for (let k = 0; k < 3; k++) {
@@ -1874,6 +1939,102 @@ export function drawScene(ctx: Ctx, scene: Scene, t: number, still: boolean, des
  */
 export const sceneLead = (design: Design, index: number) => (index > 0 && design.scenes[index - 1].transition !== "cut" ? TRANSITION : 0);
 
+/** A small tile of film grain, made once (none outside a browser) */
+let grainTile: HTMLCanvasElement | OffscreenCanvas | null | undefined;
+function grain(): HTMLCanvasElement | OffscreenCanvas | null {
+  if (grainTile !== undefined) return grainTile;
+  const n = 160;
+  const c = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(n, n) : typeof document !== "undefined" ? document.createElement("canvas") : null;
+  if (!c) return (grainTile = null);
+  c.width = n;
+  c.height = n;
+  const x = c.getContext("2d") as Ctx | null;
+  if (!x) return (grainTile = null);
+  const img = x.createImageData(n, n);
+  let seed = 7;
+  for (let i = 0; i < img.data.length; i += 4) {
+    seed = (seed * 16807) % 2147483647;
+    const v = seed % 256;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  return (grainTile = c);
+}
+
+/** The film look over a video frame: vignette, light leaks at the cuts, an opening streak and grain */
+function drawFx(ctx: Ctx, d: Design, t: number) {
+  const fx = d.fx!;
+  const { width: W, height: H } = d;
+  const u = Math.min(W, H) / 1080;
+  ctx.save();
+  if (fx.vignette) {
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.hypot(W, H) * 0.56);
+    g.addColorStop(0, "rgba(0,0,0,0)");
+    g.addColorStop(1, "rgba(20,10,0,0.26)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+  if (fx.leaks) {
+    // A warm wash of light sweeps across as each scene hands over (and as the video opens)
+    let at = 0;
+    const cuts = [0];
+    for (const sc of d.scenes.slice(0, -1)) cuts.push((at += sc.duration) - TRANSITION * 0.5);
+    ctx.globalCompositeOperation = "screen";
+    cuts.forEach((c, i) => {
+      const p = (t - c + 0.2) / 1.1;
+      if (p <= 0 || p >= 1) return;
+      const a = Math.sin(Math.PI * p);
+      const fromLeft = i % 2 === 0;
+      const x = fromLeft ? -W * 0.3 + W * 1.6 * p : W * 1.3 - W * 1.6 * p;
+      const y = H * (0.2 + 0.25 * ((i * 0.37) % 1));
+      const g = ctx.createRadialGradient(x, y, 0, x, y, W * 0.9);
+      g.addColorStop(0, `rgba(255,190,110,${(0.55 * a).toFixed(3)})`);
+      g.addColorStop(0.45, `rgba(246,146,30,${(0.22 * a).toFixed(3)})`);
+      g.addColorStop(1, "rgba(246,146,30,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    });
+    ctx.globalCompositeOperation = "source-over";
+  }
+  if (fx.streak && t < 2.2) {
+    // An anamorphic light streak gliding across the opening shot
+    const p = clamp((t - 0.3) / 1.6);
+    if (p > 0 && p < 1) {
+      const a = Math.sin(Math.PI * p);
+      const y = H * 0.3;
+      const x = -W * 0.2 + W * 1.4 * cubic(p);
+      ctx.globalCompositeOperation = "screen";
+      const g = ctx.createLinearGradient(x - W * 0.6, 0, x + W * 0.6, 0);
+      g.addColorStop(0, "rgba(255,220,170,0)");
+      g.addColorStop(0.5, `rgba(255,236,200,${(0.7 * a).toFixed(3)})`);
+      g.addColorStop(1, "rgba(255,220,170,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, y - 3 * u, W, 6 * u);
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, 120 * u);
+      glow.addColorStop(0, `rgba(255,236,200,${(0.5 * a).toFixed(3)})`);
+      glow.addColorStop(1, "rgba(255,236,200,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 120 * u, y - 120 * u, 240 * u, 240 * u);
+      ctx.globalCompositeOperation = "source-over";
+    }
+  }
+  const tile = fx.grain ? grain() : null;
+  if (tile) {
+    // Grain that moves every frame (24 fps), like film
+    const f = Math.floor(t * 24);
+    const pat = ctx.createPattern(tile as CanvasImageSource, "repeat");
+    if (pat) {
+      ctx.globalAlpha = 0.07;
+      ctx.globalCompositeOperation = "overlay";
+      ctx.translate(((f * 37) % 160) - 160, ((f * 71) % 160) - 160);
+      ctx.fillStyle = pat;
+      ctx.fillRect(0, 0, W + 320, H + 320);
+    }
+  }
+  ctx.restore();
+}
+
 /** Two reusable full-size layers for transitions (none outside a browser) */
 const layers: (HTMLCanvasElement | OffscreenCanvas | null)[] = [null, null];
 function offscreen(k: 0 | 1, W: number, H: number) {
@@ -2029,6 +2190,7 @@ export function drawFrame(ctx: Ctx, design: Design, assets: Assets, t: number, o
   } else {
     drawScene(ctx, scene, local + sceneLead(design, index), false, design, assets);
   }
+  if (design.fx) drawFx(ctx, design, t);
   if (design.captions && scene.vo) drawCaptions(ctx, design, scene, local);
   ctx.restore();
 }
@@ -2049,9 +2211,10 @@ export function captionChunks(vo: string): string[][] {
   return out;
 }
 
-/** TikTok-style captions: the line a few words at a time, the spoken word highlighted. */
+/** TikTok-style captions: the line a few words at a time, the spoken word picked out (style from design.captions) */
 function drawCaptions(ctx: Ctx, design: Design, scene: Scene, local: number) {
   const cap = design.captions!;
+  const style = cap.style ?? "box";
   const chunks = captionChunks(scene.vo ?? "");
   const n = chunks.reduce((a, c) => a + c.length, 0);
   if (!n) return;
@@ -2069,13 +2232,19 @@ function drawCaptions(ctx: Ctx, design: Design, scene: Scene, local: number) {
   while (ci < chunks.length && acc + chunks[ci].length <= wi) acc += chunks[ci++].length;
   const chunk = chunks[Math.min(ci, chunks.length - 1)];
   const inChunk = wi - acc;
-  const since = local - (synced ? synced[acc] : start + acc * per);
+  // "One word" shows the spoken word alone; the rest show its chunk
+  const sinceWord = local - (synced ? synced[wi] : start + wi * per);
+  const since = style === "word" ? sinceWord : local - (synced ? synced[acc] : start + acc * per);
   const { width: W, height: H } = design;
   const u = Math.min(W, H) / 1080;
-  let size = 58 * u;
+  const upper = style !== "minimal";
+  let size = (style === "word" ? 84 : style === "minimal" ? 38 : 46) * u * (cap.scale ?? 1);
   const m = measurer(ctx);
-  const font = () => fontFor({ font: "display", weight: 800, size });
-  const words = chunk.map((w) => w.toUpperCase());
+  const weight = style === "minimal" ? 600 : 800;
+  const font = () => fontFor({ font: style === "minimal" ? "body" : "display", weight, size });
+  const shown = style === "word" ? [chunk[inChunk] ?? ""] : chunk;
+  const hiAt = style === "word" ? 0 : inChunk;
+  const words = shown.map((w) => (upper ? w.toUpperCase() : w));
   let space = m(" ", font());
   let widths = words.map((w) => m(w, font()));
   let total = widths.reduce((a, b) => a + b, 0) + space * (words.length - 1);
@@ -2085,24 +2254,41 @@ function drawCaptions(ctx: Ctx, design: Design, scene: Scene, local: number) {
     widths = words.map((w) => m(w, font()));
     total = widths.reduce((a, b) => a + b, 0) + space * (words.length - 1);
   }
-  const pop = 0.92 + 0.08 * back(clamp(since / 0.18));
+  const pop = style === "minimal" ? 1 : style === "word" ? 0.7 + 0.3 * back(clamp(since / 0.16)) : 0.92 + 0.08 * back(clamp(since / 0.18));
   const cy = H * cap.y;
   ctx.save();
+  if (style === "minimal") ctx.globalAlpha = clamp(since / 0.15);
   ctx.translate(W / 2, cy);
   ctx.scale(pop, pop);
   ctx.translate(-W / 2, -cy);
   const padX = size * 0.6, bh = size * 1.6;
-  ctx.fillStyle = cap.bg;
-  roundRect(ctx, W / 2 - total / 2 - padX, cy - bh / 2, total + padX * 2, bh, bh * 0.3);
-  ctx.fill();
+  if (style === "box" || style === "minimal") {
+    ctx.fillStyle = style === "minimal" ? "rgba(9,9,11,0.55)" : cap.bg;
+    roundRect(ctx, W / 2 - total / 2 - padX, cy - bh / 2, total + padX * 2, bh, bh * (style === "minimal" ? 0.5 : 0.3));
+    ctx.fill();
+  }
   ctx.font = font();
   (ctx as unknown as { letterSpacing: string }).letterSpacing = "0px";
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
+  ctx.lineJoin = "round";
   let x = W / 2 - total / 2;
   words.forEach((w, i) => {
-    ctx.fillStyle = i === inChunk ? cap.hi : cap.color;
-    ctx.fillText(w, x, cy + size * 0.04);
+    const on = i === hiAt;
+    const ty = cy + size * 0.04;
+    if (style === "highlight" && on) {
+      // The spoken word sits on a brand-colour pill
+      ctx.fillStyle = cap.hi;
+      roundRect(ctx, x - size * 0.22, cy - size * 0.68, widths[i] + size * 0.44, size * 1.36, size * 0.3);
+      ctx.fill();
+    }
+    if (style === "bold" || style === "highlight" || style === "word") {
+      ctx.strokeStyle = "rgba(0,0,0,0.92)";
+      ctx.lineWidth = size * (style === "highlight" && on ? 0 : 0.2);
+      if (ctx.lineWidth) ctx.strokeText(w, x, ty);
+    }
+    ctx.fillStyle = style === "highlight" ? (on ? "#09090B" : "#FFFFFF") : style === "minimal" ? (on ? "#FFFFFF" : "rgba(255,255,255,0.72)") : on ? cap.hi : style === "word" ? "#FFFFFF" : cap.color;
+    ctx.fillText(w, x, ty);
     x += widths[i] + space;
   });
   ctx.restore();

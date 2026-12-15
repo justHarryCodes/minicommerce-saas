@@ -30,14 +30,10 @@ export const MOOD_IDS = Object.keys(MOODS) as MusicMood[];
 
 /** Moods that suit each video type, most fitting first */
 const RECIPE_MOODS: Record<string, MusicMood[]> = {
-  tips: ["afro", "amapiano", "chill"],
-  problem: ["afro", "pop", "amapiano"],
-  howto: ["amapiano", "pop", "chill"],
-  countdown: ["pop", "afro", "amapiano"],
-  promo: ["pop", "afro", "amapiano"],
-  walk: ["amapiano", "pop", "afro"],
+  pain: ["afro", "chill", "amapiano"],
   story: ["afro", "chill", "amapiano"],
-  feature: ["amapiano", "pop", "afro"],
+  triple: ["amapiano", "pop", "afro"],
+  walk: ["amapiano", "pop", "afro"],
   start: ["pop", "amapiano", "chill"],
 };
 
@@ -422,6 +418,99 @@ function playSample(ctx: Ctx, out: AudioNode, c: Cue, buf: AudioBuffer) {
   const target = c.kind === "whoosh" ? c.at + TRANSITION * 0.85 - peak : c.at - lead;
   const when = Math.max(0, target);
   src.start(when, when - target);
+}
+
+/** Voice speed: the default (1.3× ElevenLabs' read) and the range admins can pick */
+export const VOICE_SPEED = { def: 1.3, min: 0.8, max: 1.6, step: 0.05 };
+
+/**
+ * Speeds speech up (or slows it down) without changing its pitch: WSOLA.
+ * 40 ms Hann frames are laid half a frame apart in the output, each taken
+ * from where the input has got to at this speed, nudged (±12 ms) to the
+ * spot that lines up best with the frame before, so the voice stays smooth.
+ */
+export function stretchSamples(channels: Float32Array[], sampleRate: number, speed: number): Float32Array[] {
+  const len = channels[0]?.length ?? 0;
+  if (!len || Math.abs(speed - 1) < 0.01) return channels.map((c) => c.slice());
+  const N = Math.round(sampleRate * 0.04) & ~1;
+  const Hs = N >> 1;
+  const Ha = Hs * speed;
+  const tol = Math.round(sampleRate * 0.012);
+  // A mono copy for finding the best lining-up
+  const mono = new Float32Array(len);
+  for (const c of channels) for (let i = 0; i < len; i++) mono[i] += c[i] / channels.length;
+  const win = new Float32Array(N);
+  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N);
+  const outLen = Math.ceil(len / speed) + N;
+  const out = channels.map(() => new Float32Array(outLen));
+  const norm = new Float32Array(outLen);
+  let prev = 0;
+  let last = 0;
+  for (let k = 0; ; k++) {
+    const nominal = Math.round(k * Ha);
+    if (nominal + N > len) break;
+    let pos = nominal;
+    if (k > 0) {
+      // Where the previous frame would naturally carry on
+      const target = prev + Hs;
+      let best = -Infinity;
+      const lo = Math.max(0, nominal - tol), hi = Math.min(len - N, nominal + tol);
+      for (let c = lo; c <= hi; c += 2) {
+        let xy = 0, yy = 1e-9;
+        for (let j = 0; j < Hs && target + j < len; j += 4) {
+          const y = mono[c + j];
+          xy += mono[target + j] * y;
+          yy += y * y;
+        }
+        const score = xy / Math.sqrt(yy);
+        if (score > best) {
+          best = score;
+          pos = c;
+        }
+      }
+    }
+    const o = k * Hs;
+    for (let ch = 0; ch < channels.length; ch++) {
+      const src = channels[ch], dst = out[ch];
+      for (let i = 0; i < N; i++) dst[o + i] += src[pos + i] * win[i];
+    }
+    for (let i = 0; i < N; i++) norm[o + i] += win[i];
+    prev = pos;
+    last = o + N;
+  }
+  const keep = Math.min(outLen, Math.max(last, 1));
+  return out.map((d) => {
+    for (let i = 0; i < keep; i++) d[i] = norm[i] > 1e-3 ? d[i] / norm[i] : 0;
+    return d.slice(0, keep);
+  });
+}
+
+/** An AudioBuffer at another speed, same pitch */
+export function timeStretch(buf: AudioBuffer, speed: number): AudioBuffer {
+  if (Math.abs(speed - 1) < 0.01) return buf;
+  const chans = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c));
+  const res = stretchSamples(chans, buf.sampleRate, speed);
+  const out = new AudioBuffer({ length: res[0].length, numberOfChannels: res.length, sampleRate: buf.sampleRate });
+  res.forEach((d, c) => out.copyToChannel(d as Float32Array<ArrayBuffer>, c));
+  return out;
+}
+
+/** A stretch of a clip (seconds), as its own buffer */
+export function sliceAudio(buf: AudioBuffer, from: number, to: number): AudioBuffer {
+  const a = Math.max(0, Math.floor(from * buf.sampleRate));
+  const b = Math.min(buf.length, Math.max(a + 1, Math.ceil(to * buf.sampleRate)));
+  const out = new AudioBuffer({ length: b - a, numberOfChannels: buf.numberOfChannels, sampleRate: buf.sampleRate });
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const d = buf.getChannelData(ch).slice(a, b);
+    // 10 ms fades so the cuts never click
+    const f = Math.min(d.length >> 1, Math.round(buf.sampleRate * 0.01));
+    for (let i = 0; i < f; i++) {
+      d[i] *= i / f;
+      d[d.length - 1 - i] *= i / f;
+    }
+    out.copyToChannel(d, ch);
+  }
+  return out;
 }
 
 /** Voice clips placed on the timeline (each at its scene's start), as one buffer */

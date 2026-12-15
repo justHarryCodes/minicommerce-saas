@@ -65,6 +65,7 @@ export function copyPrompt(t: Template, brief: string, audience: Audience, goal:
     "Write for Nigerian readers in clear, simple English. Warm and confident, never hypey.",
     "Use ONLY these facts about Duka. Never invent prices, discounts, user counts, statistics, awards, quotes or testimonials:",
     ...DUKA_FACTS.map((f) => `- ${f}`),
+    "Sell the solution, not features: open on a real headache the vendor has (in their own words), name the outcome they want, then point to Duka as the way there. Never lead with a feature list.",
     "In headlines, wrap the one or two most important words in *stars* (they get highlighted).",
     "Sound Nigerian: local references (Lagos, Aba, Kano, owambe, ember months, Detty December) and a light touch of Pidgin are welcome where they fit. Amounts are in naira (₦).",
     "Example prices in product cards or notifications are fine, but never claim results, customer numbers or discounts.",

@@ -9,7 +9,7 @@ import type { Measure } from "../layout";
 import { POSTS, type CategoryId } from "../posts";
 import { PALETTES, paletteById, type Format } from "../presets";
 import { VIDEO_SHOTS } from "../pro-layouts";
-import type { BgMotion, Design, El, MusicMood, PropKind, Scene } from "../types";
+import type { BgMotion, CaptionStyle, Design, El, MusicMood, PatternKind, PropKind, Scene } from "../types";
 import { MOOD_IDS, musicFor, snapToBeats } from "./audio";
 import { retimeFlow } from "./flows";
 import { RECIPES, buildScript, scriptCount, type Beat, type RecipeId, type Script } from "./recipes";
@@ -34,12 +34,16 @@ export interface VideoOpts {
   words?: (number[] | undefined)[] | null;
   /** Burn the voice-over in as captions */
   captions?: boolean;
+  /** How the captions look: style, size (1 = normal) and height (0–1 down the frame; default sits above the app's buttons) */
+  captionLook?: { style?: CaptionStyle; scale?: number; y?: number };
   /** Background music: a mood, "auto" (picked for the video type) or "off" (the default) */
   music?: MusicMood | "auto" | "off";
   /** Changes the tune within the mood (default: the video's shot seed) */
   musicSeed?: number;
   /** Sound effects on cuts, stickers, taps and payments */
   sfx?: boolean;
+  /** The film look: grain, vignette, light leaks on cuts (on unless false) */
+  cinematic?: boolean;
 }
 
 /** Recipes that have enough posts to make a video for this category */
@@ -104,7 +108,7 @@ export function rerollVideo(v: VideoChoice, what: VideoReroll, seed = newSeed())
   return next;
 }
 
-const SHOT_FNS = { kinetic: VIDEO_SHOTS.kinetic, step: VIDEO_SHOTS.step, count: VIDEO_SHOTS.count, flow: VIDEO_SHOTS.flow, storm: VIDEO_SHOTS.storm, end: VIDEO_SHOTS.end };
+const SHOT_FNS = { meet: VIDEO_SHOTS.meet, kinetic: VIDEO_SHOTS.kinetic, step: VIDEO_SHOTS.step, count: VIDEO_SHOTS.count, flow: VIDEO_SHOTS.flow, storm: VIDEO_SHOTS.storm, end: VIDEO_SHOTS.end };
 
 /** One beat as a scene: a poster layout that keeps its words clear of the platform's buttons, or a video shot */
 function beatScene(beat: Beat, v: VideoChoice, seed: number, o: VideoOpts, recent: LayoutId[]): { scene: Scene; layout?: LayoutId } {
@@ -130,7 +134,9 @@ function beatScene(beat: Beat, v: VideoChoice, seed: number, o: VideoOpts, recen
   return { scene: renderChoice(choice, { ...base, shot }).scenes[0] };
 }
 
-const MOTIONS: BgMotion[] = ["floor", "bokeh", "aurora", "waves"];
+const MOTIONS: BgMotion[] = ["floor", "bokeh", "aurora", "waves", "rays", "rings", "sparkles", "stripes"];
+/** Patterns under the moving backdrop (Ankara and Adire nod to Nigerian textiles); sometimes none */
+const PATTERNS: (PatternKind | null)[] = ["dots", "slant", "ankara", "wheels", "adire", "grid", null, null];
 const PROPS: PropKind[] = ["bag", "box", "card", "gift", "sphere", "cartbadge", "shield", "bubble"];
 const BRAND = "#F6921E";
 
@@ -192,6 +198,7 @@ export function renderVideo(v: VideoChoice, o: VideoOpts, script = scriptFor(v))
   // The look that runs through the whole video: one moving backdrop, plus depth per scene
   const look = rng(v.shotSeed ^ 0x5bd1e995);
   const motion = MOTIONS[Math.floor(look() * MOTIONS.length)];
+  const pattern = PATTERNS[Math.floor(look() * PATTERNS.length)];
   const { width: W, height: H } = o.format;
   const recent: LayoutId[] = [];
   const scenes = script.beats.map((beat, i) => {
@@ -207,8 +214,8 @@ export function renderVideo(v: VideoChoice, o: VideoOpts, script = scriptFor(v))
     });
     const { back, front } = depthProps(look, W, H, look() < 0.45);
     const elements = [...back, ...own, ...front];
-    const bg = { ...scene.bg, motion, tint: BRAND };
-    return { ...scene, bg, elements, duration, vo: beat.vo, words: o.words?.[i], transition: i === script.beats.length - 1 ? "fade" : edit[i].transition, camera: edit[i].camera };
+    const bg = { ...scene.bg, motion, tint: BRAND, ...(pattern ? { pattern: { kind: pattern, color: BRAND, opacity: 0.08 } } : {}) };
+    return { ...scene, bg, elements, duration, vo: beat.vo, voTag: beat.tag, words: o.words?.[i], transition: i === script.beats.length - 1 ? "fade" : edit[i].transition, camera: beat.shot === "meet" ? "in" : edit[i].camera };
   });
   const P = paletteById(v.paletteId);
   const tall = o.format.height / o.format.width > 1.55;
@@ -218,8 +225,11 @@ export function renderVideo(v: VideoChoice, o: VideoOpts, script = scriptFor(v))
     scenes,
     easing: "smooth",
     // Captions sit above the platform's own caption area on vertical video
-    captions: o.captions ? { bg: "rgba(9,9,11,0.82)", color: "#ffffff", hi: P.accent === "#09090B" ? "#FBBF24" : P.accent, y: tall ? 0.7 : 0.82 } : undefined,
+    captions: o.captions
+      ? { bg: "rgba(9,9,11,0.82)", color: "#ffffff", hi: P.accent === "#09090B" ? "#FBBF24" : P.accent, y: o.captionLook?.y ?? (tall ? 0.7 : 0.82), style: o.captionLook?.style ?? "box", scale: o.captionLook?.scale ?? 1 }
+      : undefined,
     audio: music || o.sfx ? { music, sfx: Boolean(o.sfx) } : undefined,
+    fx: o.cinematic === false ? undefined : { grain: true, vignette: true, leaks: true, streak: rng(v.shotSeed ^ 0x2545f491)() < 0.7 },
   };
 }
 

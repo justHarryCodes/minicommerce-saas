@@ -3,7 +3,7 @@ import { z } from "zod";
 import { verifyAdminSession } from "@/lib/admin-auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getClip, saveClip, voiceClipId } from "@/lib/studio/audio-library";
-import { BRAND_VOICE } from "@/lib/studio/brand-voice";
+import { BRAND_VOICE, elevenFetch } from "@/lib/studio/brand-voice";
 
 // Studio: speaks a voice-over line in Duka's brand voice with ElevenLabs
 // (admins only). Every line is saved in the sound library the first time;
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
 
   try {
-    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${BRAND_VOICE.id}/with-timestamps?output_format=mp3_44100_128`, {
+    const res = await elevenFetch(`https://api.elevenlabs.io/v1/text-to-speech/${BRAND_VOICE.id}/with-timestamps?output_format=mp3_44100_128`, {
       method: "POST",
       headers: { "xi-api-key": key, "Content-Type": "application/json" },
       body: JSON.stringify({ text, model_id: BRAND_VOICE.model, voice_settings: BRAND_VOICE.settings, seed: BRAND_VOICE.seed }),

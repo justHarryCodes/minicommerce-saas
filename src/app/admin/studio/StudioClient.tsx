@@ -717,7 +717,7 @@ export default function StudioClient() {
             {voiceApi?.enabled && (
               <div className="space-y-2 rounded-lg border p-3" style={{ borderColor: "var(--border)" }}>
                 <p className="text-[12px] font-bold" style={{ color: "var(--text-primary)" }}>Generate with ElevenLabs</p>
-                <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>Read by {voiceApi.voice}, Duka&apos;s brand voice. Lines said before play from the sound library at no cost.</p>
+                <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>Read by Duka&apos;s brand voice. Lines said before play from the sound library at no cost.</p>
                 <button type="button" disabled={Boolean(busy)} onClick={generateVoice} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-2 text-sm font-bold text-white disabled:opacity-60 dark:bg-white dark:text-zinc-900">
                   {busy === "voice" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />} {busy === "voice" ? "Making the voice…" : "Generate voice & sync scenes"}
                 </button>

@@ -201,11 +201,11 @@ describe("studio voice-over", () => {
     expect(speakable("Card, transfer & USSD · no DMs")).toBe("Card, transfer and U.S.S.D., no D.M.s");
   });
 
-  it("writes an ElevenLabs script with a pause between scenes", () => {
+  it("writes an Eleven v3 script: one read, paused by punctuation, no break tags", () => {
     const d = steps();
     const script = elevenLabsScript(d);
-    const breaks = script.match(/<break time="\d+\.\ds" \/>/g) ?? [];
-    expect(breaks).toHaveLength(d.scenes.length - 1);
+    expect(script).not.toContain("<break");
+    expect(script.split(/[.!?]/).length).toBeGreaterThanOrEqual(d.scenes.length);
     expect(script).not.toContain("*");
     expect(script).toContain("duka nigeria dot com");
   });

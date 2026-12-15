@@ -10,6 +10,9 @@
 import { WORDS_PER_SECOND, wordCount } from "./kit";
 import { captionChunks } from "./render";
 import type { Design } from "./types";
+import { LINE_GAP, LINE_LEAD } from "./brand-voice";
+import { fitLength } from "./video/timeline";
+import type { Beat } from "./video/recipes";
 
 /** On-screen copy → words a voice reads naturally ("₦18,500" → "18,500 naira"). */
 export function speakable(s: string): string {
@@ -57,25 +60,82 @@ export function voLines(d: Design): VoLine[] {
   });
 }
 
-const r1 = (n: number) => Math.round(n * 10) / 10;
-
 /**
- * Paste into ElevenLabs (Text to Speech). The pauses between scenes use
- * <break time="…s" />, which Multilingual v2, Turbo and Flash models read as
- * silence; with Eleven v3, delete them and add "…" instead.
+ * What the brand voice is sent: the whole video as one read, the way Eleven v3 reads
+ * best. One read flows naturally from line to line (no clips stitched
+ * together), and v3 is steadier on longer text. Each line keeps its
+ * delivery cue ([sighs], [warmly]…); pauses come from the punctuation
+ * ("...", full stops), since v3 doesn't read <break> tags.
  */
-export function elevenLabsScript(d: Design): string {
-  const lines = voLines(d).filter((l) => l.speak);
-  return lines
-    .map((l, i) => {
-      if (i === lines.length - 1) return l.speak;
-      const gap = Math.min(2.5, Math.max(0.3, d.scenes[l.scene].duration - l.seconds - 0.2));
-      return `${l.speak} <break time="${r1(gap).toFixed(1)}s" />`;
-    })
-    .join("\n");
+export interface VoiceScript {
+  text: string;
+  /** Where each scene's line sits in `text`: from its cue (`from`), its words (`words`) to its end (`to`) */
+  lines: { scene: number; from: number; words: number; to: number }[];
 }
 
-/** Every text element of a scene, for the team's script */
+export function voiceScript(d: Design): VoiceScript {
+  let text = "";
+  const lines: VoiceScript["lines"] = [];
+  d.scenes.forEach((sc, scene) => {
+    const say = speakable(sc.vo ?? "");
+    if (!say) return;
+    if (text) text += " ";
+    const from = text.length;
+    if (sc.voTag) text += `[${sc.voTag}] `;
+    const words = text.length;
+    text += /[.!?…]$/.test(say) ? say : `${say}.`;
+    lines.push({ scene, from, words, to: text.length });
+  });
+  return { text, lines };
+}
+
+/** Paste into ElevenLabs (Text to Speech, Eleven v3): the same read the Studio sends */
+export function elevenLabsScript(d: Design): string {
+  return voiceScript(d).text;
+}
+
+export interface VoiceTiming {
+  /** The part of the read for each scene (seconds into the clip), or null for a silent scene */
+  segments: ([number, number] | null)[];
+  /** Each scene's length: its line, a breath after it, and room for the app to play */
+  durations: number[];
+  /** When each caption word is spoken, in seconds into its scene */
+  words: (number[] | undefined)[];
+  total: number;
+}
+
+/**
+ * Splits one ElevenLabs read into scenes using its character timings: each
+ * scene gets its own stretch of audio (cue included, so a sigh stays with
+ * its line), a length that fits it, and caption timing to the word.
+ * `roles` lets demo scenes take any extra time when a video runs short.
+ */
+export function voiceTiming(d: Design, vs: VoiceScript, a: Alignment, clipSeconds: number, roles: Beat["role"][]): VoiceTiming {
+  const S = a.character_start_times_seconds, E = a.character_end_times_seconds;
+  const at = (arr: number[], i: number) => arr[Math.max(0, Math.min(arr.length - 1, i))] ?? 0;
+  const segments: VoiceTiming["segments"] = d.scenes.map(() => null);
+  const words: VoiceTiming["words"] = d.scenes.map(() => undefined);
+  vs.lines.forEach((l, n) => {
+    const next = vs.lines[n + 1];
+    const start = Math.max(0, at(S, l.from) - 0.03);
+    const end = Math.min(clipSeconds, at(E, l.to - 1) + 0.25, next ? at(S, next.from) - 0.01 : clipSeconds);
+    segments[l.scene] = [start, Math.max(start + 0.2, end)];
+    // Word starts inside the line's words (the cue itself is never captioned)
+    const spoken: number[] = [];
+    for (let i = l.words; i < l.to; i++) if (!/\s/.test(a.characters[i] ?? " ") && (i === l.words || /\s/.test(a.characters[i - 1] ?? " "))) spoken.push(at(S, i) - start);
+    words[l.scene] = captionWordTimes(d.scenes[l.scene].vo ?? "", spoken, LINE_LEAD);
+  });
+  const last = d.scenes.length - 1;
+  let durations = d.scenes.map((sc, i) => {
+    const seg = segments[i];
+    if (!seg) return sc.duration;
+    return Math.max(i === 0 ? 1.8 : 2.4, LINE_LEAD + (seg[1] - seg[0]) + LINE_GAP + (i === last ? 1.2 : 0));
+  });
+  durations = fitLength(durations, roles.map((role) => ({ role })));
+  return { segments, durations, words, total: durations.reduce((x, y) => x + y, 0) };
+}
+
+/** Every text element of a scene/** Every text element of a scene, for the team's script */
 function onScreen(d: Design, scene: number): string[] {
   return d.scenes[scene].elements
     .flatMap((el) => {
@@ -194,7 +254,7 @@ export function durationsFromAlignment(speak: string[], al: Alignment, audioSeco
 
 /** Settings that suit Duka's ads in ElevenLabs */
 export const VOICE_TIPS = [
-  "Model: Eleven Multilingual v2 (reads the <break> pauses). With Eleven v3, remove the break tags.",
+  "Model: Eleven v3. The script is one read with delivery cues like [sighs] and [warmly]; pauses come from the punctuation.",
   "Voice: browse the Voice Library for a Nigerian English accent: warm, mid-pace, conversational.",
   "Settings: Stability 45–55%, Similarity 75%, Style 15–30%, Speaker boost on.",
   "Download MP3, then upload it here: the video stretches to the voice and the export includes the audio.",
@@ -206,6 +266,15 @@ export interface Alignment {
   characters: string[];
   character_start_times_seconds: number[];
   character_end_times_seconds: number[];
+}
+
+/** The read's timings at another speed (the clip time-stretched by `speed`) */
+export function scaleAlignment(a: Alignment, speed: number): Alignment {
+  return {
+    characters: a.characters,
+    character_start_times_seconds: a.character_start_times_seconds.map((t) => t / speed),
+    character_end_times_seconds: a.character_end_times_seconds.map((t) => t / speed),
+  };
 }
 
 /** When each spoken word starts, in seconds into the clip */

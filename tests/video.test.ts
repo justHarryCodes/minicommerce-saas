@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { approxMeasure } from "@/lib/studio/layout";
 import { formatById } from "@/lib/studio/presets";
-import { MAX_SECONDS, totalDuration } from "@/lib/studio/types";
+import { MAX_SECONDS, MIN_SECONDS, totalDuration } from "@/lib/studio/types";
 import { voLines } from "@/lib/studio/voice";
 import { fingerprint, generateVideos, recipesFor, renderVideo, rerollVideo, scriptFor, videoCats, videoVariety } from "@/lib/studio/video/generator";
 import { RECIPES } from "@/lib/studio/video/recipes";
@@ -60,7 +60,7 @@ describe("video scripts", () => {
   });
 
   it("re-rolls one part at a time", () => {
-    const [v] = generateVideos("biz", "tips", 3, 1);
+    const [v] = generateVideos("biz", "pain", 3, 1);
     const words = rerollVideo(v, "script", 9);
     expect(words.shotSeed).toBe(v.shotSeed);
     expect(words.paletteId).toBe(v.paletteId);
@@ -76,10 +76,11 @@ describe("video scripts", () => {
 });
 
 describe("video timing and layout", () => {
-  it("scenes are long enough to read and the whole video stays under a minute", () => {
+  it("scenes are long enough to read and every video runs 30 to 60 seconds", () => {
     for (const v of every()) {
       const d = renderVideo(v, opts("story"));
       expect(totalDuration(d), v.key).toBeLessThanOrEqual(MAX_SECONDS + 0.01);
+      expect(totalDuration(d), v.key).toBeGreaterThanOrEqual(MIN_SECONDS - 0.01);
       expect(d.scenes.length).toBe(scriptFor(v).beats.length);
       for (const sc of d.scenes) expect(sc.duration).toBeGreaterThanOrEqual(1.2);
       // Voice lines carry through, so captions, SRT and ElevenLabs timing work
@@ -88,9 +89,9 @@ describe("video timing and layout", () => {
   });
 
   it("takes exact scene lengths from a timed voice-over", () => {
-    const [v] = generateVideos("tips", "tips", 4, 1);
+    const [v] = generateVideos("tips", "pain", 4, 1);
     const n = scriptFor(v).beats.length;
-    const exact = Array.from({ length: n }, (_, i) => 2 + i * 0.5);
+    const exact = Array.from({ length: n }, (_, i) => 4 + i * 0.5);
     expect(renderVideo(v, { ...opts("story"), durations: exact }).scenes.map((s) => s.duration)).toEqual(exact);
     expect(beatSeconds(scriptFor(v).beats, [1, 2]).length).toBe(n); // wrong length: estimated instead
   });
