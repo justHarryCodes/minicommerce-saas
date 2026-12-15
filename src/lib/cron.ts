@@ -11,10 +11,11 @@ import { sendDueSetupReminders } from "@/lib/notify/setup-reminders";
 import { syncAllCatalogs } from "@/lib/meta/catalog";
 import { sendDueGrowthMessages } from "@/lib/growth-automations";
 import { sendBroadcastBatch } from "@/lib/growth-broadcasts";
+import { refreshStoreQuality } from "@/lib/store-quality";
 
 export async function runScheduledJobs() {
   const settings = await getPlatformSettings().catch(() => null);
-  const [carts, bookings, domains, payments, setupReminders, catalogs, growth, broadcasts] = await Promise.all([
+  const [carts, bookings, domains, payments, setupReminders, catalogs, growth, broadcasts, quality] = await Promise.all([
     sendDueCartReminders(),
     sendDueBookingReminders(),
     // Domains Cloudflare has verified since we last looked, then plan sync
@@ -33,6 +34,8 @@ export async function runScheduledJobs() {
     sendDueGrowthMessages().catch((err) => ({ stores: 0, sent: 0, failed: 0, skipped: err instanceof Error ? err.message : "failed" })),
     // Vendors' broadcasts still being sent
     sendBroadcastBatch(300).catch((err) => ({ sent: 0, failed: 0, error: err instanceof Error ? err.message : "failed" })),
+    // Duka app ranking: every store's quality score (does nothing if it ran in the last 6 hours)
+    refreshStoreQuality().catch((err) => ({ stores: 0, error: err instanceof Error ? err.message : "failed" })),
   ]);
-  return { carts, bookings, domains, payments, setupReminders, catalogs, growth, broadcasts };
+  return { carts, bookings, domains, payments, setupReminders, catalogs, growth, broadcasts, quality };
 }

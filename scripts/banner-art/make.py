@@ -108,6 +108,8 @@ BANNERS = {
     'mid-sell': lambda: place(bg(MID, '#F6921E', '#B45309', '#FBBF24', '#FFF7ED'), logo, 0.8, 0.72, shadow=False),
     'mid-food': lambda: place(bg(MID, '#FBBF24', '#F6921E', '#FFF7ED', '#FFF7ED'), cutout(src('7.jpg')), 0.79, 0.95),
     'market-stores': lambda: place(bg(MID, '#18181B', '#3F3F46', '#F6921E', '#F6921E'), cutout(src('14.jpg')), 0.8, 0.95),
+    'hero-bags': lambda: place(bg(HERO, '#FFF7ED', '#FDEBD7', '#FFFFFF', '#F6921E'), cutout(src('31.jpg')), 0.76, 0.86),
+    'mid-tech': lambda: place(bg(MID, '#1E1B4B', '#09090B', '#F6921E', '#F6921E'), card(src('28.jpg').crop((30, 230, 736, 900)), radius=26, border='#F6921E', bw=5, tilt=-6), 0.79, 0.86, shadow=False),
     'cart-treat': lambda: place(bg(MID, '#09090B', '#5D370B', '#F6921E', '#FBBF24'), cutout(src('8.jpg')), 0.79, 0.98),
 }
 
@@ -116,7 +118,7 @@ TILES = {
     'cat-fashion': lambda: src('17.jpg'), 'cat-shoes': lambda: src('15.jpg'), 'cat-jewelry': lambda: src('3.jpg'),
     'cat-food': lambda: src('6.jpg'), 'cat-phones': lambda: src('1.jpg').crop((0, 0, 736, 736)),
     'cat-laptops': lambda: src('9.jpg').crop((140, 0, 390, 330)), 'cat-home': lambda: src('2.jpg'),
-    'cat-watches': lambda: src('14.jpg').crop((0, 60, 679, 739)), 'cat-electronics': lambda: src('b.jpg'),
+    'cat-bags': lambda: src('31.jpg'), 'cat-watches': lambda: src('14.jpg').crop((0, 60, 679, 739)), 'cat-electronics': lambda: src('b.jpg'),
 }
 
 def square(im, size=240):

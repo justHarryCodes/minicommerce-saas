@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getOrSet } from "@/lib/redis";
+import { followerCount } from "@/lib/follows";
+import { trustFor } from "@/lib/store-trust";
 
 interface RouteParams {
   params: Promise<{ slug: string }>;
@@ -76,5 +78,10 @@ export async function GET(_req: Request, { params }: RouteParams) {
     return NextResponse.json({ error: "Store not found" }, { status: 404 });
   }
 
-  return NextResponse.json({ store });
+  // Live, not cached: it changes as shoppers follow
+  const [followers, trust] = await Promise.all([
+    followerCount(store.store_id).catch(() => 0),
+    trustFor([store.store_id]).then((m) => m.get(store.store_id) ?? null).catch(() => null),
+  ]);
+  return NextResponse.json({ store: { ...store, followers, trust } });
 }

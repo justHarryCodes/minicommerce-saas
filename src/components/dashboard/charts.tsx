@@ -11,10 +11,11 @@ import { useEffect, useRef, useState } from "react";
 import { Table2 } from "lucide-react";
 import { SERIES_FILL, compactCount, compactNaira, count, naira } from "./charts-static";
 
-export type ChartFormat = "naira" | "visitors";
+export type ChartFormat = "naira" | "visitors" | "shoppers";
 const FORMATS: Record<ChartFormat, { value: (n: number) => string; axis: (n: number) => string }> = {
   naira: { value: naira, axis: compactNaira },
   visitors: { value: (n) => `${count(n)} visitor${n === 1 ? "" : "s"}`, axis: compactCount },
+  shoppers: { value: (n) => `${count(n)} shopper${n === 1 ? "" : "s"}`, axis: compactCount },
 };
 
 /** Round an axis max up to a clean 1/2/2.5/5 × 10ⁿ step (3 gridlines). */

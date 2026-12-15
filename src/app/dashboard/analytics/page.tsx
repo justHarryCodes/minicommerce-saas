@@ -10,6 +10,8 @@ import { getAnalytics, pctChange, RANGES, type RangeDays } from "@/lib/analytics
 import { SOURCE_LABELS, type TrafficSource } from "@/lib/traffic-source";
 import { BarList, StatTile, count, naira } from "@/components/dashboard/charts-static";
 import { ColumnChart } from "@/components/dashboard/charts";
+import DiscoveryPanel from "@/components/dashboard/DiscoveryPanel";
+import { discoveryStats } from "@/lib/discovery-stats";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +39,11 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   // Free plan: the last 7 days (30 and 90 days, and traffic sources, are Pro)
   const limits = await freeLimitsFor(store.id);
   const days: RangeDays = limits ? (limits.analyticsDays as RangeDays) : (RANGES as readonly number[]).includes(Number(range)) ? (Number(range) as RangeDays) : 30;
-  const [a, viewStats] = await Promise.all([getAnalytics(store.id, days), productViewStats(store.id, days).catch(() => [])]);
+  const [a, viewStats, discovery] = await Promise.all([
+    getAnalytics(store.id, days),
+    productViewStats(store.id, days).catch(() => []),
+    discoveryStats(store.id, days).catch(() => null),
+  ]);
   const mostViewed = viewStats.slice(0, 8);
   const notBought = viewedNotBought(viewStats);
   const k = a.kpis;
@@ -111,6 +117,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           format="visitors"
         />
       </div>
+
+      {discovery && <DiscoveryPanel stats={discovery} />}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <BarList

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getOrSet } from "@/lib/redis";
 import { mobileProductImage, mobileStoreLogo } from "@/lib/cloudinary-transform";
+import { QUALITY_SQL, qualityReady } from "@/lib/store-quality";
 
 // GET /api/mobile/discover
 // Public endpoint — no auth required.
@@ -23,7 +24,8 @@ export async function GET(req: NextRequest) {
   const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") ?? "20", 10)));
   const offset = (page - 1) * limit;
 
-  const cacheKey = `mobile:discover:${type}:${category}:${q}:${page}:${limit}`;
+  const cacheKey = `mobile:discover:v2:${type}:${category}:${q}:${page}:${limit}`;
+  await qualityReady();
 
   const result = await getOrSet(
     cacheKey,
@@ -88,11 +90,13 @@ export async function GET(req: NextRequest) {
                  COUNT(DISTINCT p.id)::int                  AS product_count
                FROM stores s
                LEFT JOIN products p ON p.store_id = s.id AND p.is_active = true
+               LEFT JOIN store_quality sq ON sq.store_id = s.id
                WHERE ${storeWhere}
-               GROUP BY s.id, s.name, s.slug, s.logo_url, s.primary_category, s.description
+               GROUP BY s.id, s.name, s.slug, s.logo_url, s.primary_category, s.description, sq.score
                -- Stores with nothing to buy aren't listed
                HAVING COUNT(DISTINCT p.id) > 0
-               ORDER BY product_count DESC, s.created_at DESC
+               -- Best stores first (lib/store-quality), then range
+               ORDER BY ${QUALITY_SQL} DESC, product_count DESC, s.created_at DESC
                LIMIT $${si++} OFFSET $${si++}`,
               [...storeVals, limit, offset]
             )
@@ -129,8 +133,16 @@ export async function GET(req: NextRequest) {
                FROM products p
                JOIN stores s ON s.id = p.store_id
                LEFT JOIN categories c ON c.id = p.category_id
+               LEFT JOIN store_quality sq ON sq.store_id = s.id
                WHERE ${productWhere}
-               ORDER BY p.is_featured DESC, p.created_at DESC
+               -- Good stores and new products first; each further product from the
+               -- same store sinks a little, so no single store fills the feed
+               ORDER BY (CASE WHEN p.is_featured THEN 20 ELSE 0 END)
+                        + ${QUALITY_SQL} * 0.6
+                        + CASE WHEN p.created_at > NOW() - INTERVAL '14 days' THEN 25 WHEN p.created_at > NOW() - INTERVAL '60 days' THEN 10 ELSE 0 END
+                        + CASE WHEN p.image_url IS NULL THEN -30 ELSE 0 END
+                        - 8 * (ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY p.is_featured DESC, p.created_at DESC) - 1) DESC,
+                        p.created_at DESC
                LIMIT $${pi++} OFFSET $${pi++}`,
               [...productVals, limit, offset]
             )

@@ -39,6 +39,8 @@ import GoogleSearchSettings from "@/components/dashboard/GoogleSearchSettings";
 import { getStoreUrl } from "@/lib/utils";
 import DukaPaySettings from "@/components/dashboard/DukaPaySettings";
 import StoreHoursSettings from "@/components/dashboard/StoreHoursSettings";
+import StoreLocationSettings from "@/components/dashboard/StoreLocationSettings";
+import StoreVerificationSettings from "@/components/dashboard/StoreVerificationSettings";
 import { parseHours } from "@/lib/hours";
 
 const DELIVERY_PRESETS = [
@@ -596,6 +598,14 @@ export default function SettingsClient({ store: initial, messaging = { sms: fals
         </div>
       </section>
 
+      <div id="location" className="scroll-mt-28 xl:scroll-mt-16 min-w-0">
+        <StoreLocationSettings storeId={store.id} />
+      </div>
+
+      <div id="verification" className="scroll-mt-28 xl:scroll-mt-16 min-w-0">
+        <StoreVerificationSettings storeId={store.id} />
+      </div>
+
       <div id="hours" className="scroll-mt-28 xl:scroll-mt-16 min-w-0">
       <StoreHoursSettings
         hours={store.openingHours}
@@ -842,6 +852,8 @@ const SETTINGS_SECTIONS: { id: string; label: string }[] = [
   { id: "appearance", label: "Appearance" },
   { id: "payments", label: "Payments" },
   { id: "delivery", label: "Delivery" },
+  { id: "location", label: "Location" },
+  { id: "verification", label: "Trust & verification" },
   { id: "hours", label: "Opening hours" },
   { id: "messages", label: "Customer messages" },
   { id: "policies", label: "Returns policy" },

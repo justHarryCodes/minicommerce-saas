@@ -54,10 +54,12 @@ export const DEFAULT_BANNERS: Banner[] = [
     { default_key: "hero-fashion", badge: "TRENDING", title: "Fresh fits for every day", subtitle: "Shirts, sneakers and more from Nigerian stores.", cta_label: "Shop fashion", bg_color: "#F6921E", text_tone: "dark" as const, link_type: "category" as const, link_value: "Fashion and Clothing" },
     { default_key: "hero-food", badge: "HOT & FRESH", title: "Hungry? Local kitchens deliver", subtitle: "Egusi, jollof, shawarma and more, made fresh near you.", cta_label: "Order food", bg_color: "#5D370B", text_tone: "light" as const, link_type: "category" as const, link_value: "Food and Catering" },
     { default_key: "hero-jewelry", badge: "SHINE ON", title: "Gold that turns heads", subtitle: "Necklaces, sets and watches for every occasion.", cta_label: "Shop jewellery", bg_color: "#0C0A09", text_tone: "light" as const, link_type: "category" as const, link_value: "Jewelry and Watches" },
+    { default_key: "hero-bags", badge: "NEW IN", title: "Bags that finish the look", subtitle: "Handbags and totes for work, church and owambe.", cta_label: "Shop bags", bg_color: "#FFF7ED", text_tone: "dark" as const, link_type: "category" as const, link_value: "Bags and Accessories" },
   ].map((b, i) => d({ ...b, placement: "home_hero" }, i)),
   ...[
     { default_key: "mid-kitchen", badge: "HOME & KITCHEN", title: "Kitchen upgrades for every home", subtitle: "Pots, pans and everyday essentials.", cta_label: "Explore", bg_color: "#FFF7ED", text_tone: "dark" as const, link_type: "category" as const, link_value: "Furniture and Home" },
     { default_key: "mid-sell", badge: "FOR SELLERS", title: "Own a business? Sell on Duka", subtitle: "Open your free online store in minutes.", cta_label: "Open my store", bg_color: "#F6921E", text_tone: "light" as const, link_type: "url" as const, link_value: "https://dukanigeria.com/signup" },
+    { default_key: "mid-tech", badge: "WORK & PLAY", title: "Laptops, phones and more", subtitle: "Tech for work, school and play.", cta_label: "Shop tech", bg_color: "#1E1B4B", text_tone: "light" as const, link_type: "category" as const, link_value: "Laptops and Computing" },
     { default_key: "mid-food", badge: "LUNCH TIME", title: "Lunch sorted in minutes", subtitle: "Shawarma, rice and small chops near you.", cta_label: "Order now", bg_color: "#FBBF24", text_tone: "dark" as const, link_type: "category" as const, link_value: "Food and Catering" },
   ].map((b, i) => d({ ...b, placement: "home_mid" }, i)),
   ...[

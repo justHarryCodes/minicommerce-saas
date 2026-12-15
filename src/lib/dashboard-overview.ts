@@ -110,6 +110,7 @@ export function overviewChecklist(store: Record<string, unknown>, d: Overview): 
       cta: "Set up",
     },
     { id: "logo", label: "Upload a store logo", done: !!pick("logoUrl", "logo_url"), href: "/dashboard/settings", cta: "Upload" },
+    { id: "location", label: "Set your location so shoppers nearby find you", done: pick("locationSource", "location_source") === "vendor", href: "/dashboard/settings#location", cta: "Set" },
     { id: "theme", label: "Pick a theme for your store", done: !!pick("storefrontThemeId", "storefront_theme_id"), href: "/dashboard/themes", cta: "Choose" },
     { id: "share", label: "Share your store link", done: d.visitors.v7 + d.visitors.prev7 > 0, href: "", cta: "Copy link" },
   ];
