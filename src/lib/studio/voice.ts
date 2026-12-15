@@ -131,11 +131,14 @@ export function srt(d: Design): string {
     if (!n) continue;
     const s0 = l.start + 0.25, s1 = l.start + Math.max(0.85, l.end - l.start - 0.45);
     const per = (s1 - s0) / n;
+    // The voice's own word timing when known, else spread evenly
+    const words = d.scenes[l.scene].words;
+    const at = (w: number) => (words && words.length === n ? l.start + words[w] : s0 + w * per);
     let w = 0;
     for (const c of chunks) {
-      const a = s0 + w * per;
+      const a = at(w);
       w += c.length;
-      const b = c === chunks.at(-1) ? l.end - 0.05 : s0 + w * per;
+      const b = c === chunks.at(-1) ? l.end - 0.05 : at(w);
       cues.push(`${cues.length + 1}\n${srtTime(a)} --> ${srtTime(b)}\n${c.join(" ")}\n`);
     }
   }
@@ -196,3 +199,35 @@ export const VOICE_TIPS = [
   "Settings: Stability 45–55%, Similarity 75%, Style 15–30%, Speaker boost on.",
   "Download MP3, then upload it here: the video stretches to the voice and the export includes the audio.",
 ];
+
+
+/** Per-character timing, as ElevenLabs returns it with the audio */
+export interface Alignment {
+  characters: string[];
+  character_start_times_seconds: number[];
+  character_end_times_seconds: number[];
+}
+
+/** When each spoken word starts, in seconds into the clip */
+export function spokenWordStarts(a: Alignment): number[] {
+  const out: number[] = [];
+  let inWord = false;
+  a.characters.forEach((c, i) => {
+    const space = /\s/.test(c);
+    if (!space && !inWord) out.push(a.character_start_times_seconds[i] ?? 0);
+    inWord = !space;
+  });
+  return out;
+}
+
+/**
+ * When each caption word of a scene is spoken, in seconds into the scene.
+ * The read can have a different word count from the caption (a link read
+ * as "duka nigeria dot com"), so caption words map across proportionally.
+ */
+export function captionWordTimes(vo: string, spoken: number[], offset: number): number[] | undefined {
+  const n = captionChunks(vo).flat().length;
+  const m = spoken.length;
+  if (!n || !m) return undefined;
+  return Array.from({ length: n }, (_, i) => offset + spoken[n === m ? i : Math.min(m - 1, Math.floor((i * m) / n))]);
+}

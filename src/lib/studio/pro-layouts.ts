@@ -7,9 +7,10 @@
 import { storeUrl } from "./kit";
 import { onColor } from "./render";
 import { column, ctaIn, luma, scene, words, type G } from "./generator";
-import type { Background, El, PhoneItem, PhoneScreen, TextEl, UiEl } from "./types";
+import type { Background, El, PhoneItem, PhoneScreen, PropKind, TextEl, UiEl } from "./types";
+import { flowById, stepHops, timeFlow } from "./video/flows";
 
-export type ProLayoutId = "showcase" | "tilt" | "duo" | "giant" | "stack" | "orbit" | "trio" | "features" | "people";
+export type ProLayoutId = "showcase" | "tilt" | "duo" | "giant" | "stack" | "orbit" | "trio" | "features" | "people" | "desk" | "float";
 
 export const PRO_LAYOUTS: { id: ProLayoutId; name: string }[] = [
   { id: "showcase", name: "App showcase" },
@@ -21,6 +22,8 @@ export const PRO_LAYOUTS: { id: ProLayoutId; name: string }[] = [
   { id: "trio", name: "Three phones" },
   { id: "features", name: "Phone + feature cards" },
   { id: "people", name: "Person + cards" },
+  { id: "desk", name: "Dashboard on a laptop" },
+  { id: "float", name: "Floating 3D props" },
 ];
 
 /* ───────────── assets ───────────── */
@@ -141,7 +144,8 @@ function screenFor(g: G): PhoneScreen {
   if (/deliver|dispatch|ship|track|okada|rider/.test(text)) return g.pick(["track", "track", "orders"]);
   if (/cart|abandon|basket/.test(text)) return "cart";
   if (/order|dashboard|sales|stock|analytics|chart/.test(text)) return g.pick(["orders", "orders", "product"]);
-  return g.pick(["store", "grid", "grid", "product"]);
+  // Duka is software for sellers: show the seller's side as often as the shop
+  return g.pick(["store", "grid", "orders", "orders", "add", "product"]);
 }
 
 const ICON_WORDS: [RegExp, string][] = [
@@ -295,6 +299,9 @@ function cardsFor(g: G, screen: PhoneScreen, shop: Shop): { kind: UiEl["kind"]; 
   const search = { kind: "search" as const, extra: {} };
   const ship = { kind: "delivery" as const, extra: {} };
   const stat = { kind: "stat" as const, extra: { title: "Sales this week", value: "₦186,500" } };
+  const published = { kind: "notify" as const, extra: { title: "Product published", sub: `${a.name} is live in your store`, icon: "check" } };
+  const low = { kind: "notify" as const, extra: { title: "Low stock", sub: `2 left: ${b.name}`, icon: "bell" } };
+  const payout = { kind: "notify" as const, extra: { title: "Payout on its way", sub: "Duka Pay · next working day", icon: "bank" } };
   const text = [g.c.headline, g.c.body, ...g.c.points].join(" ").toLowerCase();
   if (/instagram|tiktok|whatsapp|social|bio|share|followers/.test(text)) return [{ kind: "social" as const, extra: {} }, screen === "chat" ? paid : order];
   switch (screen) {
@@ -316,6 +323,8 @@ function cardsFor(g: G, screen: PhoneScreen, shop: Shop): { kind: UiEl["kind"]; 
       return g.pick([[paid, ship], [search, paid]]);
     case "track":
       return g.pick([[paid, order], [link, paid]]);
+    case "add":
+      return g.pick([[published, link], [published, order], [low, stat], [order, payout]]);
   }
 }
 
@@ -346,34 +355,175 @@ const TRIOS: PhoneScreen[][] = [
   ["store", "checkout", "track"],
   ["orders", "chat", "paid"],
   ["grid", "cart", "paid"],
+  ["add", "store", "orders"],
+  ["add", "grid", "orders"],
 ];
 
 /** Cut-out people, photographed at the bottom edge: they stand on the poster's bottom-right corner */
-const PEOPLE = {
+type Person = {
+  src: string;
+  ratio: number;
+  /** Share of the poster's height the picture takes (people are photographed from different distances) */
+  scale?: number;
+  /** A phone in the photo whose screen gets a Duka screen (corners as fractions of the picture) */
+  screen?: { tl: [number, number]; tr: [number, number]; bl: [number, number] };
+};
+const PEOPLE: Record<"rider" | "shopper" | "coat" | "beanbag" | "pointer" | "hand", Person> = {
   rider: { src: "/studio/people/rider.png", ratio: 577 / 834 },
   shopper: { src: "/studio/people/shopper.png", ratio: 597 / 725 },
+  coat: { src: "/studio/people/coat.png", ratio: 674 / 830 },
+  beanbag: { src: "/studio/people/beanbag.png", ratio: 551 / 585, scale: 0.9 },
+  pointer: { src: "/studio/people/pointer.png", ratio: 429 / 462, screen: { tl: [0.549, 0.185], tr: [0.862, 0.194], bl: [0.52, 0.823] } },
+  hand: { src: "/studio/people/hand.png", ratio: 677 / 1134, scale: 1.12, screen: { tl: [0.1567, 0.0169], tr: [0.5948, 0.0314], bl: [0.2456, 0.7905] } },
 };
 
 /* ───────────── layouts ───────────── */
 
 export const PRO_LAYOUT_FNS: Record<ProLayoutId, (g: G) => ReturnType<typeof scene>> = {
+  /** A tilted phone with 3D props floating around it: bags, parcels, a card, gifts, badges */
+  float(g) {
+    const { k } = g;
+    const { W, H, u, pad, shape } = k;
+    const shop = shopFor(g);
+    const wide = shape === "wide";
+    const tall = shape === "tall";
+    const textBottom = wide ? H - pad : H * (tall ? 0.36 : shape === "portrait" ? 0.38 : 0.42);
+    const pw = wide ? H * 0.3 : W * (tall ? 0.36 : 0.26);
+    const phh = pw * 2.04;
+    const cx = wide ? W * 0.7 : W / 2;
+    const py = wide ? H * 0.14 : textBottom + 30 * u;
+    const px = cx - pw / 2;
+    const tint = (kind: PropKind) => ({ kind, white: g.r() < 0.4 });
+    const pool = [tint("bag"), tint("bag"), tint("box"), tint("box"), tint("card"), tint("gift"), tint("cartbadge"), tint("shield"), tint("bubble")].sort(() => g.r() - 0.5);
+    // Slots around the phone: [x in phone widths from its left, y in phone heights from its top, size in phone widths, tilt]
+    const slots: [number, number, number, number][] = [
+      [-0.95, 0.02, 0.62, -12],
+      [1.2, -0.02, 0.58, 14],
+      [-1.05, 0.36, 0.78, 8],
+      [1.25, 0.32, 0.72, -10],
+      [0.62, 0.55, 0.6, 0],
+      [-0.55, -0.12, 0.42, 6],
+    ];
+    const props: El[] = slots.map(([sx, sy, sz, rot], i) => {
+      const p = pool[i];
+      const s = pw * sz;
+      return {
+        type: "deco",
+        kind: "prop",
+        prop: p.kind,
+        x: px + pw * sx,
+        y: py + phh * sy,
+        w: s,
+        h: s,
+        color: k.brand,
+        color2: p.white ? "white" : undefined,
+        rotate: rot,
+        motion: k.animated ? { enter: "pop", at: 0.3 + i * 0.08, dur: 0.6, loop: "float" } : undefined,
+      } as El;
+    });
+    const spheres: El[] = [[-0.3, 0.55, 0.14], [1.05, 0.62, 0.11], [0.9, -0.1, 0.09], [-0.7, 0.75, 0.1]].map(([sx, sy, sz]) => ({
+      type: "deco",
+      kind: "prop",
+      prop: "sphere",
+      x: px + pw * sx,
+      y: py + phh * sy,
+      w: pw * sz,
+      h: pw * sz,
+      color: k.brand,
+      color2: g.r() < 0.6 ? "gold" : undefined,
+    }) as El);
+    const back = props.slice(0, 4);
+    const front = props.slice(4);
+    return scene(g, proBg(g), tidy([
+      { type: "deco", kind: "blob", x: cx - pw * 1.3, y: py + phh * 0.05, w: pw * 2.6, h: pw * 2.2, color: alphaOf(k.brand, 0.16), seed: 7 },
+      ...back,
+      phone(g, px, py, pw, g.pick<PhoneScreen>(["store", "grid", "cart", "product", "paid"]), shop, { rotate: g.pick([-8, 8, -5]) }),
+      ...front,
+      ...spheres,
+      ...header(g, !wide),
+      ...(wide
+        ? textBlock(g, pad, W * 0.4, pad + 110 * u, H - pad, "left", { head: 96, lines: 4 })
+        : textBlock(g, pad, W - pad * 2, pad + 110 * u, textBottom, "center", { head: tall ? 116 : 100, lines: 3, noBody: shape === "square" })),
+    ]));
+  },
+
+  /** The SaaS hero: the vendor dashboard on a laptop, the store on a phone in front */
+  desk(g) {
+    const { k } = g;
+    const { W, H, u, pad, shape } = k;
+    const shop = shopFor(g);
+    const [s1] = stickers(g);
+    const wide = shape === "wide";
+    const tall = shape === "tall";
+    const vendorCards = [
+      { kind: "notify" as const, extra: { title: "New order", sub: `${shop.items[0].name} · ${shop.items[0].price}` } },
+      { kind: "paid" as const, extra: { value: shop.items[1].price } },
+      { kind: "notify" as const, extra: { title: "Payout on its way", sub: "Duka Pay · next working day", icon: "bank" } },
+      { kind: "notify" as const, extra: { title: "Low stock", sub: `2 left: ${shop.items[1].name}`, icon: "bell" } },
+      { kind: "link" as const, extra: { title: storeUrl(shop.store) } },
+    ].sort(() => g.r() - 0.5);
+    const screen = g.pick<PhoneScreen>(["store", "grid", "add", "orders"]);
+    if (wide) {
+      const lw = W * 0.5;
+      const lx = W - pad - lw;
+      const ly = H * 0.22;
+      const pw = lw * 0.24;
+      return scene(g, proBg(g), tidy([
+        { type: "deco", kind: "blob", x: lx + lw * 0.1, y: ly - lw * 0.05, w: lw * 0.8, h: lw * 0.7, color: alphaOf(k.brand, 0.16), seed: 9 },
+        card(g, "laptop", lx, ly, lw, { title: shop.store }, 0.4),
+        phone(g, lx + lw * 0.82, ly + lw * 0.22, pw, screen, shop),
+        card(g, vendorCards[0].kind, lx - lw * 0.1, ly + lw * 0.5, lw * 0.4, vendorCards[0].extra, 0.9),
+        ...header(g),
+        ...textBlock(g, pad, W * 0.36, pad + 110 * u, H - pad, "left", { head: 92, lines: 4 }),
+      ]));
+    }
+    const textBottom = H * (tall ? 0.36 : shape === "portrait" ? 0.38 : 0.4);
+    const lw = W * (tall ? 0.92 : 0.8);
+    const lx = (W - lw) / 2 - (tall ? 0 : W * 0.04);
+    const ly = textBottom + 30 * u;
+    const pw = lw * (tall ? 0.26 : 0.22);
+    const px = lx + lw - pw * 0.55;
+    const py = ly + lw * 0.2;
+    const cw = W * (tall ? 0.5 : 0.4);
+    return scene(g, proBg(g), tidy([
+      { type: "deco", kind: "glowline", x: W * 0.2, y: ly - 20 * u, w: W * 0.6, h: 8 * u, color: k.brand, line: 3 * u },
+      card(g, "laptop", lx, ly, lw, { title: shop.store }, 0.4),
+      phone(g, Math.min(px, W - pw - pad * 0.3), py, pw, screen, shop),
+      card(g, vendorCards[0].kind, pad * 0.4, ly + lw * (tall ? 0.66 : 0.5), cw, vendorCards[0].extra, 0.9),
+      tall ? card(g, vendorCards[1].kind, pad * 0.4, ly + lw * 0.66 + cw * 0.5, cw, vendorCards[1].extra, 1.1) : null,
+      mark(g, s1, W - pad - 60 * u, ly - 40 * u, 120 * u, 10, 1),
+      ...header(g, true),
+      ...textBlock(g, pad, W - pad * 2, pad + 110 * u, textBottom, "center", { head: tall ? 110 : 96, lines: 3, noBody: shape === "square" }),
+    ]));
+  },
+
   /** A real person (a rider or a shopper) with app cards floating beside them */
   people(g) {
     const { k } = g;
     const { W, H, u, pad, shape } = k;
     const shop = shopFor(g);
-    const text = [g.c.headline, g.c.body, ...g.clips].join(" ").toLowerCase();
-    const isRider = /deliver|dispatch|ship|rider|okada|track|logistic|truck/.test(text);
-    const who = isRider ? PEOPLE.rider : PEOPLE.shopper;
+    // Only the words: clip art is dealt at random, so it says little about the post
+    const text = [g.c.eyebrow, g.c.headline, g.c.body].join(" ").toLowerCase();
+    const isRider = /\b(deliver|delivery|delivered|dispatch|shipping|shipped|rider|okada|track|tracking|logistics?|truck)\b/.test(text);
+    const relaxed = /sleep|24\/7|automat|while you|relax|celebrat|first sale|payout|paid|win/.test(text);
+    const who = isRider
+      ? PEOPLE.rider
+      : relaxed && g.r() < 0.6
+        ? PEOPLE.beanbag
+        : g.pick([PEOPLE.shopper, PEOPLE.coat, PEOPLE.pointer, PEOPLE.pointer, PEOPLE.hand, PEOPLE.hand, PEOPLE.beanbag]);
     const cards = isRider ? [{ kind: "delivery" as const, extra: {} }, ...cardsFor(g, "track", shop)] : cardsFor(g, "cart", shop);
     const [s1] = stickers(g);
     const wide = shape === "wide";
     const tall = shape === "tall";
-    const ph = H * (wide ? 0.9 : tall ? 0.5 : shape === "portrait" ? 0.56 : 0.6);
+    const ph = Math.min(H * (wide ? 0.9 : tall ? 0.5 : shape === "portrait" ? 0.56 : 0.6) * (who.scale ?? 1), (W * (tall ? 0.8 : 0.62)) / who.ratio);
     const pw = ph * who.ratio;
-    const px = W - pw + (wide ? -W * 0.04 : pw * 0.04);
+    // The hand is cropped at the right edge of its photo, so it sits flush with the poster's edge
+    const px = W - pw + (who === PEOPLE.hand ? 0 : wide ? -W * 0.04 : pw * 0.04);
     const py = H - ph;
-    const person: El = { type: "image", src: who.src, x: px, y: py, w: pw, h: ph, radius: 0, fit: "contain", drop: false, motion: k.animated ? { enter: "rise", at: 0.3, dur: 0.9 } : undefined };
+    const screen = who.screen
+      ? { ...who.screen, phone: { screen: g.pick<PhoneScreen>(["store", "grid", "orders", "paid", "add", "product"]), accent: k.brand, store: shop.store, items: shop.items } }
+      : undefined;
+    const person: El = { type: "image", src: who.src, x: px, y: py, w: pw, h: ph, radius: 0, fit: "contain", drop: Boolean(screen), screen, motion: k.animated ? { enter: "rise", at: 0.3, dur: 0.9 } : undefined };
     const halo: El = { type: "deco", kind: "blob", x: px - pw * 0.08, y: py + ph * 0.08, w: pw * 1.15, h: pw * 1.15, color: k.brand, seed: 3 };
     if (wide) {
       const cw = W * 0.21;
@@ -389,7 +539,8 @@ export const PRO_LAYOUT_FNS: Record<ProLayoutId, (g: G) => ReturnType<typeof sce
     }
     const textBottom = H - ph + (tall ? 0 : ph * 0.12);
     const cw = W * (tall ? 0.46 : 0.42);
-    const cy = py + ph * (tall ? 0.22 : 0.3);
+    // Keep both cards inside the poster when the person is short (the beanbag)
+    const cy = Math.min(py + ph * (tall ? 0.22 : 0.3), H - pad * 0.5 - cw * 1.05);
     return scene(g, proBg(g), tidy([
       halo,
       person,
@@ -685,3 +836,268 @@ function alphaOf(hex: string, a: number) {
   const n = parseInt(hex.replace("#", "").slice(0, 6), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
+
+/* ───────────── video shots ───────────── */
+// Scenes that only make sense in a video: a kinetic hook, one app step, a
+// countdown number and an end card. They share the poster building blocks,
+// so they look like the rest of the Studio.
+
+/** Floating props scattered through a box (x, y, w, h), for video scenes */
+function propCloud(g: G, x: number, y: number, w: number, h: number, n: number, size: number): El[] {
+  const kinds: PropKind[] = ["bag", "box", "card", "gift", "cartbadge", "shield", "bubble", "bag", "box"];
+  const deck = [...kinds].sort(() => g.r() - 0.5);
+  const spots = [[0.05, 0.1], [0.75, 0.05], [0.4, 0.55], [0.1, 0.6], [0.8, 0.55], [0.45, 0.0]].sort(() => g.r() - 0.5);
+  return spots.slice(0, n).map(([fx, fy], i) => {
+    const sz = size * (0.75 + g.r() * 0.45);
+    return {
+      type: "deco",
+      kind: "prop",
+      prop: deck[i],
+      x: x + fx * (w - sz),
+      y: y + fy * (h - sz),
+      w: sz,
+      h: sz,
+      color: g.k.brand,
+      color2: g.r() < 0.35 ? "white" : undefined,
+      rotate: (g.r() - 0.5) * 30,
+      motion: g.k.animated ? { enter: "pop", at: 0.35 + i * 0.12, dur: 0.6, loop: "float" } : undefined,
+    } as El;
+  });
+}
+
+/** Big words that land one at a time: the scroll-stopping hook */
+function kineticText(els: El[], at = 0.15): El[] {
+  return els.map((e) => (e.type === "text" && e.font === "display" ? ({ ...e, motion: { enter: "words", at, dur: Math.min(1.6, 0.25 * e.text.split(/\s+/).length + 0.4) } } as El) : e));
+}
+
+const STEP_SCREENS: Record<string, PhoneScreen> = {
+  bag: "add", tag: "add", sparkles: "add", palette: "store", star: "store", check: "orders", card: "paid", shield: "paid", bank: "paid",
+  receipt: "paid", cart: "cart", truck: "track", home: "track", whatsapp: "chat", chat: "chat", search: "grid", link: "store", send: "store",
+  phone: "store", users: "orders", lock: "orders", box: "orders", bell: "orders", chart: "orders", percent: "cart", calendar: "orders", clock: "orders", store: "grid",
+};
+
+export const VIDEO_SHOTS = {
+  /** The hook: the headline lands word by word over a few floating props */
+  kinetic(g: G) {
+    const { k } = g;
+    const { W, H, u, pad, shape } = k;
+    const tall = shape === "tall";
+    const wide = shape === "wide";
+    const top = pad + 110 * u;
+    const bottom = H * (tall ? 0.6 : wide ? 0.72 : 0.64);
+    const text = kineticText(textBlock(g, pad, W - pad * 2, top, bottom, "center", { head: tall ? 150 : wide ? 120 : 130, lines: 4, cta: false, noBody: !g.c.body.trim() }));
+    const area = tall ? [W * 0.06, H * 0.62, W * 0.88, H * 0.2] : [W * 0.06, H * 0.66, W * 0.88, H * 0.3];
+    return scene(g, proBg(g), tidy([
+      { type: "deco", kind: "blob", x: W * 0.15, y: H * (tall ? 0.6 : 0.6), w: W * 0.7, h: W * 0.5, color: alphaOf(k.brand, 0.14), seed: 4 },
+      ...propCloud(g, area[0], area[1], area[2], area[3], tall ? 5 : 4, W * (tall ? 0.2 : 0.15)),
+      ...header(g, true),
+      ...text,
+    ]));
+  },
+
+  /** One step of a how-to: the step number, its words, and the phone screen that matches */
+  step(g: G) {
+    const { k } = g;
+    const { W, H, u, pad, shape } = k;
+    const shop = shopFor(g);
+    const tall = shape === "tall";
+    const wide = shape === "wide";
+    const screen = STEP_SCREENS[g.c.icon] ?? "store";
+    const [c1] = cardsFor(g, screen, shop);
+    // In a video the finger taps through to the next screen
+    const flow = k.animated ? timeFlow(stepHops(screen), 3.6) : undefined;
+    const n = g.c.stat || "1";
+    const badge = (cx: number, cy: number, r: number): El => ({ type: "badge", cx, cy, r, text: n, bg: k.brand, color: onColor(k.brand), shape: "circle", motion: k.animated ? { enter: "pop", at: 0.1, dur: 0.6 } : undefined });
+    if (tall) {
+      const pw = W * 0.44;
+      const py = H * 0.47;
+      return scene(g, proBg(g), tidy([
+        { type: "deco", kind: "blob", x: W * 0.12, y: py - pw * 0.1, w: W * 0.76, h: W * 0.7, color: alphaOf(k.brand, 0.15), seed: 6 },
+        phone(g, (W - pw) / 2, py, pw, screen, shop, { flow }),
+        card(g, c1.kind, pad * 0.5, py + pw * 0.75, W * 0.46, c1.extra, 0.8),
+        badge(W / 2 + pw * 0.5, py + pw * 0.05, 64 * u),
+        ...header(g, true),
+        ...textBlock(g, pad, W - pad * 2, pad + 110 * u, py - 40 * u, "center", { head: 110, lines: 3, cta: false }),
+      ]));
+    }
+    const pw = wide ? H * 0.36 : W * 0.32;
+    const px = W * (wide ? 0.66 : 0.6);
+    const py = H * (wide ? 0.14 : 0.2);
+    return scene(g, proBg(g), tidy([
+      { type: "deco", kind: "blob", x: px - pw * 0.5, y: py, w: pw * 2, h: pw * 1.8, color: alphaOf(k.brand, 0.15), seed: 6 },
+      phone(g, px, py, pw, screen, shop, { flow }),
+      card(g, c1.kind, px - pw * 0.7, py + pw * 1.3, pw * 1.25, c1.extra, 0.8),
+      badge(px, py + pw * 0.1, 56 * u),
+      ...header(g),
+      ...textBlock(g, pad, px - pad * 1.6, pad + 110 * u, H - pad, "left", { head: wide ? 96 : 90, lines: 4, cta: false }),
+    ]));
+  },
+
+  /** A phone tapping through the app (the flow's id is in the content's icon) */
+  flow(g: G) {
+    const { k } = g;
+    const { W, H, u, pad, shape } = k;
+    const shop = shopFor(g);
+    const tall = shape === "tall";
+    const wide = shape === "wide";
+    const f = flowById(g.c.icon) ?? flowById("shop")!;
+    // Timed for a typical scene; the video re-times it to the real length
+    const flow = timeFlow(f.hops, 6);
+    const ph = (extra: Partial<Extract<El, { type: "phone" }>>, x: number, y: number, w: number) =>
+      phone(g, x, y, w, f.hops[0].screen, shop, { flow, frame: "titanium", motion: { enter: "rise", at: 0.1, dur: 0.9 }, ...extra });
+    if (tall) {
+      const pw = W * 0.54;
+      const py = H * 0.29;
+      return scene(g, proBg(g), tidy([
+        { type: "deco", kind: "blob", x: W * 0.08, y: py + pw * 0.2, w: W * 0.84, h: W * 0.9, color: alphaOf(k.brand, 0.15), seed: 3 },
+        ...propCloud(g, W * 0.02, py + pw * 0.9, W * 0.96, pw * 0.7, 2, W * 0.17),
+        ph({}, (W - pw) / 2, py, pw),
+        ...header(g, true),
+        ...kineticText(textBlock(g, pad, W - pad * 2, pad + 100 * u, py - 30 * u, "center", { head: 96, lines: 2, cta: false, noBody: true })),
+      ]));
+    }
+    const pw = wide ? H * 0.38 : W * 0.36;
+    const px = W * (wide ? 0.62 : 0.56);
+    const py = H * (wide ? 0.1 : 0.16);
+    return scene(g, proBg(g), tidy([
+      { type: "deco", kind: "blob", x: px - pw * 0.4, y: py + pw * 0.2, w: pw * 1.8, h: pw * 1.7, color: alphaOf(k.brand, 0.15), seed: 3 },
+      ph({}, px, py, pw),
+      ...header(g),
+      ...kineticText(textBlock(g, pad, px - pad * 1.8, pad + 110 * u, H - pad, "left", { head: wide ? 92 : 86, lines: 4, cta: false, noBody: true })),
+    ]));
+  },
+
+  /** The vendor's phone lighting up: orders, payments and alerts landing one after another */
+  storm(g: G) {
+    const { k } = g;
+    const { W, H, u, pad, shape } = k;
+    const shop = shopFor(g);
+    const tall = shape === "tall";
+    const wide = shape === "wide";
+    const [a, b] = shop.items;
+    const alerts = [
+      { icon: "bag", title: "New order", sub: `${a.name} · ${a.price}` },
+      { icon: "card", title: "Payment received", sub: `${b.price} · Duka Pay` },
+      { icon: "truck", title: "Order shipped", sub: "Your customer got an update" },
+      { icon: "bell", title: "Low stock", sub: `${a.name}: 2 left` },
+      { icon: "bag", title: "New order", sub: `${b.name} · ${b.price}` },
+    ].sort(() => g.r() - 0.5).slice(0, tall ? 4 : 3);
+    // The first alert is always an order
+    alerts.sort((x, y) => (x.title === "New order" ? -1 : y.title === "New order" ? 1 : 0));
+    const toasts = (x: number, y: number, w: number): El[] =>
+      alerts.map((al, i) => ({
+        type: "toast",
+        x,
+        y: y + i * (w * 0.24 + 16 * u),
+        w,
+        icon: al.icon,
+        title: al.title,
+        sub: al.sub,
+        time: i === 0 ? "now" : `${i * 2}m ago`,
+        accent: k.brand,
+        motion: { enter: "drop", at: 0.8 + i * 0.6, dur: 0.45 },
+      }));
+    if (tall) {
+      const pw = W * 0.52;
+      const py = H * 0.3;
+      return scene(g, proBg(g), tidy([
+        { type: "deco", kind: "blob", x: W * 0.08, y: py, w: W * 0.84, h: W * 0.9, color: alphaOf(k.brand, 0.15), seed: 5 },
+        phone(g, (W - pw) / 2, py, pw, "orders", shop, { motion: { enter: "rise", at: 0.1, dur: 0.8 } }),
+        ...toasts(W * 0.07, py + pw * 0.25, W * 0.8),
+        ...header(g, true),
+        ...kineticText(textBlock(g, pad, W - pad * 2, pad + 100 * u, py - 30 * u, "center", { head: 96, lines: 2, cta: false, noBody: true })),
+      ]));
+    }
+    const pw = wide ? H * 0.38 : W * 0.34;
+    const px = W * (wide ? 0.6 : 0.56);
+    const py = H * (wide ? 0.1 : 0.2);
+    const tw = Math.min(W * 0.42, W - px + pw * 0.1 - pad);
+    return scene(g, proBg(g), tidy([
+      { type: "deco", kind: "blob", x: px - pw * 0.4, y: py, w: pw * 1.8, h: pw * 1.7, color: alphaOf(k.brand, 0.15), seed: 5 },
+      phone(g, px, py, pw, "orders", shop, { motion: { enter: "rise", at: 0.1, dur: 0.8 } }),
+      ...toasts(px - pw * 0.25, py + pw * 0.3, tw),
+      ...header(g),
+      ...kineticText(textBlock(g, pad, px - pad * 1.8, pad + 110 * u, H - pad, "left", { head: wide ? 92 : 86, lines: 4, cta: false, noBody: true })),
+    ]));
+  },
+
+  /** The hook again, with the props bursting out from behind the words */
+  burst(g: G) {
+    const base = VIDEO_SHOTS.kinetic(g);
+    const { W, H } = g.k;
+    const cx = W / 2, cy = H * 0.42;
+    let n = 0;
+    return {
+      ...base,
+      elements: base.elements.map((e) => {
+        if (e.type !== "deco" || e.kind !== "prop") return e;
+        const i = n++;
+        return { ...e, motion: { enter: "fly", at: 0.2 + i * 0.07, dur: 0.85, loop: "float", from: [cx - (e.x + e.w / 2), cy - (e.y + e.h / 2)] } } as El;
+      }),
+    };
+  },
+
+  /** A countdown item: a huge number and one point */
+  count(g: G) {
+    const { k } = g;
+    const { W, H, u, pad, shape } = k;
+    const tall = shape === "tall";
+    const wide = shape === "wide";
+    const size = (tall ? 520 : wide ? 420 : 380) * u;
+    const numY = tall ? H * 0.13 : wide ? H * 0.12 : H * 0.1;
+    const num: El = {
+      type: "text",
+      x: wide ? pad : pad,
+      y: numY,
+      w: wide ? W * 0.32 : W - pad * 2,
+      text: g.c.stat || "1",
+      size,
+      font: "display",
+      weight: 800,
+      color: k.brand,
+      align: "center",
+      lineHeight: 1,
+      motion: k.animated ? { enter: "zoom", at: 0.05, dur: 0.6 } : undefined,
+    };
+    const textTop = wide ? H * 0.2 : numY + size * 1.02;
+    const textBottom = wide ? H - pad : H * (tall ? 0.66 : 0.72);
+    const tx = wide ? W * 0.4 : pad;
+    const tw = wide ? W * 0.55 : W - pad * 2;
+    const area = tall ? [W * 0.06, H * 0.66, W * 0.88, H * 0.16] : wide ? [W * 0.05, H * 0.62, W * 0.3, H * 0.32] : [W * 0.06, H * 0.72, W * 0.88, H * 0.24];
+    return scene(g, proBg(g), tidy([
+      { type: "deco", kind: "blob", x: W * 0.2, y: numY, w: W * 0.6, h: size * 1.1, color: alphaOf(k.brand, 0.12), seed: 2 },
+      ...propCloud(g, area[0], area[1], area[2], area[3], 3, W * (tall ? 0.18 : 0.12)),
+      num,
+      ...header(g, !wide),
+      ...textBlock(g, tx, tw, textTop, textBottom, wide ? "left" : "center", { head: tall ? 110 : 96, lines: 4, cta: false }),
+    ]));
+  },
+
+  /** The end card: logo, the ask, the button and the address, over the store on a phone */
+  end(g: G) {
+    const { k, c } = g;
+    const { W, H, u, pad, shape } = k;
+    const shop = shopFor(g);
+    const tall = shape === "tall";
+    const wide = shape === "wide";
+    const logoH = (tall ? 96 : 80) * u;
+    const top = pad + logoH + 70 * u;
+    const textBottom = H * (tall ? 0.5 : wide ? 0.86 : 0.58);
+    const link: El = { type: "text", x: pad, y: 0, w: wide ? W * 0.45 : W - pad * 2, text: c.link || "dukanigeria.com", size: 34 * u, font: "body", weight: 800, color: k.P.ink, align: wide ? "left" : "center", motion: k.m("fade") };
+    const words = textBlock(g, pad, wide ? W * 0.45 : W - pad * 2, top, textBottom, wide ? "left" : "center", { head: tall ? 120 : 100, lines: 3, noBody: true });
+    // The address sits under the button
+    const lastY = Math.max(...words.map((e) => ("y" in e ? (e.y as number) : 0)));
+    const linkEl = { ...link, y: lastY + 100 * u } as El;
+    const pw = wide ? H * 0.38 : W * (tall ? 0.5 : 0.34);
+    const px = wide ? W * 0.66 : (W - pw) / 2;
+    const py = wide ? H * 0.12 : textBottom + 60 * u;
+    return scene(g, proBg(g), tidy([
+      { type: "deco", kind: "blob", x: px - pw * 0.4, y: py - pw * 0.1, w: pw * 1.8, h: pw * 1.6, color: alphaOf(k.brand, 0.16), seed: 8 },
+      ...propCloud(g, px - pw * 0.9, py - pw * 0.15, pw * 2.8, pw * 1.1, 4, pw * 0.42),
+      phone(g, px, py, pw, g.pick<PhoneScreen>(["store", "grid", "paid"]), shop),
+      k.logo(wide ? pad : W / 2, pad, wide ? "left" : "center", logoH),
+      ...words,
+      linkEl,
+    ]));
+  },
+};

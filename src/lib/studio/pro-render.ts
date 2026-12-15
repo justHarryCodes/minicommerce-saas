@@ -21,6 +21,8 @@ export const UI_RATIO: Record<UiKind, number> = {
   social: 0.22,
   product: 1.22,
   info: 0.66,
+  dash: 0.62,
+  laptop: 0.6,
 };
 
 /** The soft, wide shadow premium UI mockups use */
@@ -103,6 +105,49 @@ export function drawUi(ctx: Ctx, el: UiEl, assets: Assets, u: number) {
     ctx.fillRect(x + 21 * s, y + h * 0.24, Math.max(1, 0.5 * s), h * 0.52);
     const lines = wrap(ctx, (el.title ?? "").toUpperCase(), `800 ${6.2 * s}px "StudioBody", system-ui, sans-serif`, 72 * s, 2);
     lines.forEach((ln, i) => T(ln, 26, UI_RATIO.feature * 50 + (i - (lines.length - 1) / 2) * 7.4, 6.2, 800, on, "left", 72));
+    return;
+  }
+
+  if (el.kind === "dash" || el.kind === "laptop") {
+    if (el.kind === "dash") {
+      softShadow(ctx, u, 1.2);
+      rr(ctx, x, y, w, h, w * 0.025);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+      noShadow(ctx);
+      drawDash(ctx, x, y, w, h, accent, el.title ?? "Your store");
+      return;
+    }
+    // A laptop: dark screen with the dashboard, a metal base underneath
+    const sw = w * 0.84, sx = x + (w - sw) / 2, sh = h - w * 0.04;
+    softShadow(ctx, u, 1.3);
+    rr(ctx, sx, y, sw, sh, w * 0.022);
+    ctx.fillStyle = "#18181B";
+    ctx.fill();
+    noShadow(ctx);
+    const b = w * 0.012;
+    ctx.save();
+    rr(ctx, sx + b, y + b, sw - b * 2, sh - b * 2, w * 0.01);
+    ctx.clip();
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(sx + b, y + b, sw - b * 2, sh - b * 2);
+    drawDash(ctx, sx + b, y + b, sw - b * 2, sh - b * 2, accent, el.title ?? "Your store");
+    ctx.restore();
+    const by = y + sh, bh = w * 0.04;
+    const g = ctx.createLinearGradient(0, by, 0, by + bh);
+    g.addColorStop(0, "#E4E4E7");
+    g.addColorStop(1, "#A1A1AA");
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.02, by);
+    ctx.lineTo(x + w * 0.98, by);
+    ctx.quadraticCurveTo(x + w, by + bh * 0.9, x + w * 0.95, by + bh);
+    ctx.lineTo(x + w * 0.05, by + bh);
+    ctx.quadraticCurveTo(x, by + bh * 0.9, x + w * 0.02, by);
+    ctx.fillStyle = g;
+    ctx.fill();
+    rr(ctx, x + w * 0.44, by, w * 0.12, bh * 0.35, bh * 0.15);
+    ctx.fillStyle = "#71717A";
+    ctx.fill();
     return;
   }
 
@@ -437,6 +482,9 @@ export function drawProDeco(ctx: Ctx, el: DecoEl, u: number): boolean {
       }
       return true;
     }
+    case "prop":
+      drawProp(ctx, el, u);
+      return true;
     case "seal":
     case "hangtag":
     case "pinbadge":
@@ -653,4 +701,283 @@ function mix(a: string, b: string, t: number) {
   const [r2, g2, b2] = p(b);
   const m = (v1: number, v2: number) => Math.round(v1 + (v2 - v1) * t);
   return `rgb(${m(r1, r2)},${m(g1, g2)},${m(b1, b2)})`;
+}
+
+/** Duka's vendor dashboard, as a browser window: sidebar, stats, revenue chart, recent orders */
+function drawDash(ctx: Ctx, x: number, y: number, w: number, h: number, accent: string, store: string) {
+  const s = w / 100;
+  const H = h / s;
+  const ink = "#09090B", muted = "#71717A", line = "#E4E4E7";
+  const T = (text: string, vx: number, vy: number, size: number, weight: 500 | 600 | 700 | 800, color: string, align: "left" | "center" | "right" = "left", maxW = 100, font: "display" | "body" = "body") =>
+    label(ctx, text, x + vx * s, y + vy * s, size * s, weight, font, color, align, maxW * s);
+  const box = (vx: number, vy: number, vw: number, vh: number, r: number, fill: string, stroke?: string) => {
+    rr(ctx, x + vx * s, y + vy * s, vw * s, vh * s, r * s);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = Math.max(1, 0.25 * s);
+      ctx.stroke();
+    }
+  };
+  ctx.save();
+  rr(ctx, x, y, w, h, w * 0.025);
+  ctx.clip();
+  // Title bar with the address
+  ctx.fillStyle = "#F4F4F5";
+  ctx.fillRect(x, y, w, 7 * s);
+  ["#F87171", "#FBBF24", "#34D399"].forEach((c, i) => {
+    ctx.beginPath();
+    ctx.arc(x + (4 + i * 3) * s, y + 3.5 * s, 0.9 * s, 0, TAU);
+    ctx.fillStyle = c;
+    ctx.fill();
+  });
+  box(32, 1.6, 36, 3.8, 1.9, "#FFFFFF");
+  drawIcon(ctx, "lock", x + 35 * s, y + 3.5 * s, 2 * s, muted);
+  T("dukanigeria.com/dashboard", 37, 3.5, 2, 600, muted, "left", 30);
+  // Sidebar
+  ctx.fillStyle = "#FAFAFA";
+  ctx.fillRect(x, y + 7 * s, 20 * s, h - 7 * s);
+  T("duka", 4, 12.5, 4.4, 800, accent, "left", 14, "display");
+  ([["home", "Dashboard"], ["box", "Orders"], ["tag", "Products"], ["users", "Customers"], ["card", "Duka Pay"], ["palette", "Themes"]] as const).forEach(([icon, name], i) => {
+    const vy = 20 + i * 6.4;
+    if (i === 0) box(2, vy - 2.6, 16, 5.2, 1.6, withAlpha(accent, 0.15));
+    drawIcon(ctx, icon, x + 5 * s, y + vy * s, 2.4 * s, i === 0 ? accent : muted);
+    T(name, 7.5, vy, 1.9, i === 0 ? 800 : 600, i === 0 ? ink : muted, "left", 12);
+  });
+  // Header
+  T("Good morning, Ada", 24, 12.5, 4, 800, ink, "left", 50, "display");
+  T(`${store} · today`, 24, 17, 2.2, 600, muted, "left", 50);
+  box(79, 9.5, 17, 5.4, 2.7, accent);
+  T("+ Add product", 87.5, 12.2, 1.9, 800, onColor(accent), "center", 16);
+  // Stat tiles
+  ([["Sales today", "₦186,500"], ["Orders", "12"], ["Products", "48"], ["Payout", "Next day"]] as const).forEach(([k, v], i) => {
+    const vx = 24 + i * 18.3;
+    box(vx, 21, 16.6, 11.5, 1.8, "#FFFFFF", line);
+    T(k, vx + 1.8, 24.4, 2, 600, muted, "left", 14);
+    T(v, vx + 1.8, 29, 2.7, 800, ink, "left", 14.4, "display");
+  });
+  // Revenue chart
+  const ch = H - 39;
+  box(24, 35.5, 40.5, ch, 1.8, "#FFFFFF", line);
+  T("Revenue this week", 26, 38.8, 2.3, 800, ink, "left", 30);
+  const bars = [0.42, 0.58, 0.5, 0.72, 0.64, 0.86, 1];
+  const bh = ch - 12;
+  bars.forEach((v, i) => {
+    const vx = 27 + i * 5.2;
+    const top = 42 + bh * (1 - v);
+    box(vx, top, 3.4, bh * v, 0.9, i === bars.length - 1 ? accent : withAlpha(accent, 0.3));
+    T("MTWTFSS"[i], vx + 1.7, 42 + bh + 2.6, 1.8, 600, muted, "center", 4);
+  });
+  // Recent orders
+  box(66.5, 35.5, 30.5, ch, 1.8, "#FFFFFF", line);
+  T("Recent orders", 68.5, 38.8, 2.3, 800, ink, "left", 26);
+  const pills: [string, string][] = [["Paid", "#16A34A"], ["Shipped", "#2563EB"], ["New", accent], ["Paid", "#16A34A"]];
+  ["Tolu A.", "Chinedu O.", "Aisha B.", "Efe M."].forEach((name, i) => {
+    const vy = 44 + i * ((ch - 10) / 4);
+    if (vy > H - 4) return;
+    ctx.beginPath();
+    ctx.arc(x + 70 * s, y + vy * s, 1.6 * s, 0, TAU);
+    ctx.fillStyle = withAlpha(pills[i][1], 0.16);
+    ctx.fill();
+    T(name[0], 70, vy + 0.1, 1.8, 800, pills[i][1], "center", 3);
+    T(name, 72.6, vy - 0.9, 1.9, 700, ink, "left", 12);
+    T(["₦24,000", "₦45,000", "₦12,500", "₦8,000"][i], 72.6, vy + 1.6, 1.7, 600, muted, "left", 12);
+    ctx.font = `800 ${1.7 * s}px "StudioBody", system-ui, sans-serif`;
+    const pw = ctx.measureText(pills[i][0]).width / s + 2.6;
+    box(95.5 - pw, vy - 1.5, pw, 3, 1.5, withAlpha(pills[i][1], 0.14));
+    T(pills[i][0], 95.5 - pw / 2, vy, 1.7, 800, pills[i][1], "center", pw);
+  });
+  ctx.restore();
+}
+
+/**
+ * Floating 3D props for app-ad scenes, drawn in the brand colour: shopping
+ * bags, kraft boxes with brand tape, a payment card, gift boxes, glossy
+ * spheres, a cart badge, a shield and a chat bubble. Each fills its box.
+ */
+function drawProp(ctx: Ctx, el: DecoEl, u: number) {
+  const { x, y, w, h } = el;
+  const c = el.color;
+  const c2 = el.color2 ?? "#FFFFFF";
+  const P = (fx: number, fy: number) => [x + fx * w, y + fy * h] as const;
+  const poly = (pts: (readonly [number, number])[], fill: string | CanvasGradient) => {
+    ctx.beginPath();
+    pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+  const lin = (a: readonly [number, number], b: readonly [number, number], stops: [number, string][]) => {
+    const g = ctx.createLinearGradient(a[0], a[1], b[0], b[1]);
+    stops.forEach(([o, col]) => g.addColorStop(o, col));
+    return g;
+  };
+  const dark = (col: string, t: number) => mix(col, "#000000", t);
+  const light = (col: string, t: number) => mix(col, "#FFFFFF", t);
+  switch (el.prop ?? "bag") {
+    case "bag": {
+      // A paper shopping bag: front, side, opening and two rope handles
+      const white = c2 === "white";
+      const body = white ? "#FFFFFF" : c;
+      const handle = white ? c : "#FFFFFF";
+      ctx.lineCap = "round";
+      ctx.lineWidth = w * 0.04;
+      ctx.strokeStyle = dark(handle === "#FFFFFF" ? "#D4D4D8" : handle, 0.15);
+      ctx.beginPath();
+      ctx.moveTo(...P(0.4, 0.29));
+      ctx.bezierCurveTo(...P(0.4, 0.02), ...P(0.74, 0.02), ...P(0.74, 0.29));
+      ctx.stroke();
+      softShadow(ctx, u, 0.8);
+      poly([P(0.12, 0.32), P(0.72, 0.32), P(0.76, 0.98), P(0.08, 0.98)], lin(P(0.08, 0.3), P(0.76, 1), [[0, white ? "#FFFFFF" : light(body, 0.18)], [1, white ? "#E4E4E7" : dark(body, 0.12)]]));
+      noShadow(ctx);
+      poly([P(0.72, 0.32), P(0.9, 0.26), P(0.93, 0.9), P(0.76, 0.98)], white ? "#D4D4D8" : dark(body, 0.28));
+      poly([P(0.12, 0.32), P(0.72, 0.32), P(0.9, 0.26), P(0.32, 0.26)], white ? "#A1A1AA" : dark(body, 0.45));
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      poly([P(0.15, 0.36), P(0.22, 0.36), P(0.2, 0.94), P(0.12, 0.94)], "rgba(255,255,255,0.22)");
+      ctx.lineWidth = w * 0.045;
+      ctx.strokeStyle = handle;
+      ctx.beginPath();
+      ctx.moveTo(...P(0.26, 0.34));
+      ctx.bezierCurveTo(...P(0.26, 0.04), ...P(0.58, 0.04), ...P(0.58, 0.34));
+      ctx.stroke();
+      return;
+    }
+    case "box": {
+      // A kraft parcel with brand-coloured tape
+      softShadow(ctx, u, 0.8);
+      poly([P(0.05, 0.3), P(0.5, 0.52), P(0.5, 0.95), P(0.05, 0.73)], "#C9955A");
+      noShadow(ctx);
+      poly([P(0.5, 0.52), P(0.95, 0.3), P(0.95, 0.73), P(0.5, 0.95)], "#B07D45");
+      poly([P(0.5, 0.08), P(0.95, 0.3), P(0.5, 0.52), P(0.05, 0.3)], lin(P(0.05, 0.1), P(0.95, 0.5), [[0, "#F0CC98"], [1, "#DDB07A"]]));
+      poly([P(0.24, 0.17), P(0.33, 0.13), P(0.78, 0.35), P(0.69, 0.4)], c);
+      poly([P(0.69, 0.4), P(0.78, 0.35), P(0.78, 0.55), P(0.69, 0.6)], dark(c, 0.2));
+      poly([P(0.58, 0.68), P(0.86, 0.54), P(0.86, 0.66), P(0.58, 0.8)], "rgba(255,255,255,0.85)");
+      return;
+    }
+    case "card": {
+      // A payment card with a chip
+      const ch = h * 0.64, cy = y + (h - ch) / 2;
+      softShadow(ctx, u, 0.9);
+      rr(ctx, x, cy, w, ch, w * 0.07);
+      ctx.fillStyle = lin([x, cy], [x + w, cy + ch], [[0, light(c, 0.12)], [1, dark(c, 0.22)]]);
+      ctx.fill();
+      noShadow(ctx);
+      ctx.save();
+      rr(ctx, x, cy, w, ch, w * 0.07);
+      ctx.clip();
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      ctx.beginPath();
+      ctx.arc(x + w * 0.95, cy, w * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      rr(ctx, x + w * 0.1, cy + ch * 0.32, w * 0.16, w * 0.12, w * 0.02);
+      ctx.fillStyle = lin([x, cy], [x + w * 0.3, cy + ch * 0.5], [[0, "#FDE68A"], [1, "#D4A017"]]);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      for (let i = 0; i < 4; i++)
+        for (let j = 0; j < 4; j++) {
+          ctx.beginPath();
+          ctx.arc(x + w * (0.1 + i * 0.2 + j * 0.032), cy + ch * 0.72, w * 0.011, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      rr(ctx, x + w * 0.66, cy + ch * 0.14, w * 0.22, ch * 0.08, ch * 0.04);
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      ctx.fill();
+      return;
+    }
+    case "gift": {
+      // A gift box with a ribbon and bow
+      const body = c2 === "white" ? "#FFFFFF" : c;
+      const band = c2 === "white" ? c : "#FFFFFF";
+      ctx.lineWidth = w * 0.07;
+      ctx.strokeStyle = band;
+      ctx.fillStyle = dark(band === "#FFFFFF" ? "#E4E4E7" : band, 0.1);
+      for (const dir of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(x + w * (0.5 + dir * 0.17), y + h * 0.2, w * 0.17, h * 0.1, dir * 0.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      softShadow(ctx, u, 0.8);
+      rr(ctx, x + w * 0.1, y + h * 0.42, w * 0.8, h * 0.56, w * 0.04);
+      ctx.fillStyle = lin(P(0.1, 0.42), P(0.9, 1), [[0, body === "#FFFFFF" ? "#FFFFFF" : light(body, 0.1)], [1, body === "#FFFFFF" ? "#E4E4E7" : dark(body, 0.18)]]);
+      ctx.fill();
+      noShadow(ctx);
+      rr(ctx, x + w * 0.04, y + h * 0.28, w * 0.92, h * 0.17, w * 0.04);
+      ctx.fillStyle = body === "#FFFFFF" ? "#F4F4F5" : light(body, 0.12);
+      ctx.fill();
+      ctx.fillStyle = band;
+      ctx.fillRect(x + w * 0.43, y + h * 0.28, w * 0.14, h * 0.7);
+      ctx.fillStyle = "rgba(0,0,0,0.08)";
+      ctx.fillRect(x + w * 0.1, y + h * 0.45, w * 0.8, h * 0.035);
+      ctx.beginPath();
+      ctx.arc(x + w * 0.5, y + h * 0.27, w * 0.06, 0, Math.PI * 2);
+      ctx.fillStyle = dark(band === "#FFFFFF" ? "#E4E4E7" : band, 0.1);
+      ctx.fill();
+      return;
+    }
+    case "sphere": {
+      const r = Math.min(w, h) / 2;
+      const g = ctx.createRadialGradient(x + w * 0.36, y + h * 0.32, r * 0.05, x + w / 2, y + h / 2, r);
+      const gold = c2 === "gold";
+      g.addColorStop(0, gold ? "#FFF6D5" : light(c, 0.6));
+      g.addColorStop(0.45, gold ? "#F5B700" : c);
+      g.addColorStop(1, gold ? "#B97800" : dark(c, 0.3));
+      softShadow(ctx, u, 0.5);
+      ctx.beginPath();
+      ctx.arc(x + w / 2, y + h / 2, r, 0, Math.PI * 2);
+      ctx.fillStyle = g;
+      ctx.fill();
+      noShadow(ctx);
+      return;
+    }
+    case "cartbadge":
+    case "shield":
+    case "bubble": {
+      const kind = el.prop;
+      softShadow(ctx, u, 0.9);
+      ctx.beginPath();
+      if (kind === "cartbadge") {
+        // A scalloped badge
+        const n = 14, cx = x + w / 2, cy = y + h / 2, R = Math.min(w, h) / 2;
+        for (let i = 0; i <= n * 8; i++) {
+          const t = (i / (n * 8)) * Math.PI * 2;
+          const rr2 = R * (0.9 + 0.1 * Math.cos(t * n));
+          const px = cx + Math.cos(t) * rr2, py = cy + Math.sin(t) * rr2;
+          if (i) ctx.lineTo(px, py);
+          else ctx.moveTo(px, py);
+        }
+      } else if (kind === "shield") {
+        ctx.moveTo(...P(0.5, 0.04));
+        ctx.bezierCurveTo(...P(0.68, 0.14), ...P(0.82, 0.16), ...P(0.92, 0.16));
+        ctx.bezierCurveTo(...P(0.94, 0.62), ...P(0.76, 0.86), ...P(0.5, 0.98));
+        ctx.bezierCurveTo(...P(0.24, 0.86), ...P(0.06, 0.62), ...P(0.08, 0.16));
+        ctx.bezierCurveTo(...P(0.18, 0.16), ...P(0.32, 0.14), ...P(0.5, 0.04));
+      } else {
+        rr(ctx, x + w * 0.04, y + h * 0.1, w * 0.92, h * 0.64, h * 0.2);
+        ctx.moveTo(...P(0.22, 0.7));
+        ctx.lineTo(...P(0.14, 0.94));
+        ctx.lineTo(...P(0.42, 0.72));
+      }
+      ctx.closePath();
+      ctx.fillStyle = lin(P(0, 0), P(1, 1), [[0, light(c, 0.2)], [1, dark(c, 0.2)]]);
+      ctx.fill();
+      noShadow(ctx);
+      ctx.fillStyle = "rgba(255,255,255,0.18)";
+      ctx.beginPath();
+      ctx.ellipse(x + w * 0.4, y + h * 0.28, w * 0.24, h * 0.1, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      const ink = onColor(c) === "#09090B" ? "#FFFFFF" : onColor(c);
+      if (kind === "cartbadge") drawIcon(ctx, "cart", x + w / 2, y + h / 2, Math.min(w, h) * 0.44, ink);
+      else if (kind === "shield") drawIcon(ctx, "lock", x + w / 2, y + h * 0.48, Math.min(w, h) * 0.4, ink);
+      else
+        [0.3, 0.5, 0.7].forEach((fx) => {
+          ctx.beginPath();
+          ctx.arc(x + w * fx, y + h * 0.42, w * 0.065, 0, Math.PI * 2);
+          ctx.fillStyle = ink;
+          ctx.fill();
+        });
+      return;
+    }
+  }
 }

@@ -7,7 +7,7 @@ import { drawClip } from "./clipart";
 import { UI_RATIO, drawProDeco, drawUi, softShadow } from "./pro-render";
 import { iconPath2D } from "./icons";
 import { fontFor, layoutText, type Measure } from "./layout";
-import { TRANSITION, type Background, type DecoEl, type Design, type El, type Motion, type Paint, type PhoneEl, type PhoneItem, type Scene } from "./types";
+import { TRANSITION, type Background, type DecoEl, type Design, type El, type Motion, type Paint, type PhoneEl, type PhoneItem, type PhoneScreen, type Scene } from "./types";
 
 export type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 /** Loaded images keyed by src (and "qr:<data>|<dark>|<light>" for QR codes) */
@@ -107,6 +107,7 @@ function drawBackground(ctx: Ctx, bg: Background, W: number, H: number, t: numbe
     ctx.fillRect(0, 0, W, H);
   }
   if (bg.pattern) drawPattern(ctx, bg.pattern, W, H, t, Math.min(W, H) / 1080);
+  if (bg.motion) drawMotion(ctx, bg, W, H, t);
   (bg.glow ?? []).forEach((c, i) => {
     const cx = W * (0.15 + ((i * 0.61) % 1) * 0.7) + Math.sin(t * 0.35 + i * 2) * W * 0.06;
     const cy = H * (0.2 + ((i * 0.37 + 0.3) % 1) * 0.6) + Math.cos(t * 0.3 + i) * H * 0.05;
@@ -117,6 +118,102 @@ function drawBackground(ctx: Ctx, bg: Background, W: number, H: number, t: numbe
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   });
+}
+
+/** Moving backdrops for videos, in a light tint of the brand colour */
+function drawMotion(ctx: Ctx, bg: Background, W: number, H: number, t: number) {
+  const tint = bg.tint ?? "#F6921E";
+  const u = Math.min(W, H) / 1080;
+  ctx.save();
+  switch (bg.motion) {
+    case "floor": {
+      // A 3D floor gliding towards the camera, fading into the horizon
+      const y0 = H * 0.6;
+      const vx = W / 2;
+      const vy = y0 - H * 0.12;
+      const fade = ctx.createLinearGradient(0, y0, 0, H);
+      fade.addColorStop(0, withAlpha(tint, 0));
+      fade.addColorStop(1, withAlpha(tint, 0.3));
+      ctx.strokeStyle = fade;
+      ctx.lineWidth = 2.2 * u;
+      ctx.beginPath();
+      for (let k = -10; k <= 10; k++) {
+        const x = vx + k * W * 0.16;
+        ctx.moveTo(vx + (x - vx) * ((y0 - vy) / (H * 1.4 - vy)), y0);
+        ctx.lineTo(x * 1 + (x - vx) * 0.6, H * 1.4);
+      }
+      const rows = 9;
+      for (let i = 0; i < rows; i++) {
+        const z = ((i + t * 0.45) % rows) / rows;
+        const y = y0 + (H - y0) * z * z;
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+      }
+      ctx.stroke();
+      // A soft glow where the floor meets the horizon
+      const g = ctx.createRadialGradient(vx, y0, 0, vx, y0, W * 0.6);
+      g.addColorStop(0, withAlpha(tint, 0.14));
+      g.addColorStop(1, withAlpha(tint, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, y0 - W * 0.6, W, W * 1.2);
+      break;
+    }
+    case "bokeh": {
+      // Soft out-of-focus lights drifting up: big ones are near and move faster
+      for (let i = 0; i < 16; i++) {
+        const near = ((i * 37) % 10) / 10;
+        const r = (24 + near * 80) * u;
+        const speed = (14 + near * 40) * u;
+        const x = W * (((i * 0.618) % 1) * 1.1 - 0.05) + Math.sin(t * 0.4 + i) * 20 * u;
+        const span = H + r * 2;
+        const y = H + r - ((i * 0.37 * span + t * speed) % span);
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        const a = 0.1 + (1 - near) * 0.1;
+        g.addColorStop(0, withAlpha(i % 3 === 0 ? "#FFFFFF" : tint, a));
+        g.addColorStop(0.7, withAlpha(i % 3 === 0 ? "#FFFFFF" : tint, a * 0.6));
+        g.addColorStop(1, withAlpha(tint, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, TAU);
+        ctx.fill();
+      }
+      break;
+    }
+    case "aurora": {
+      // Slow ribbons of light folding across the frame
+      for (let k = 0; k < 3; k++) {
+        const base = H * (0.25 + k * 0.25);
+        const amp = H * 0.06;
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        for (let x = 0; x <= W; x += W / 24) ctx.lineTo(x, base + Math.sin(x / W * TAU * 1.2 + t * (0.25 + k * 0.1) + k * 2) * amp);
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        const g = ctx.createLinearGradient(0, base - amp, 0, base + H * 0.3);
+        g.addColorStop(0, withAlpha(tint, 0.1));
+        g.addColorStop(1, withAlpha(tint, 0));
+        ctx.fillStyle = g;
+        ctx.fill();
+      }
+      break;
+    }
+    case "waves": {
+      // Layered waves along the bottom, the nearer ones quicker
+      for (let k = 0; k < 3; k++) {
+        const base = H * (0.8 + k * 0.06);
+        const amp = (18 + k * 10) * u;
+        ctx.beginPath();
+        ctx.moveTo(0, H);
+        for (let x = 0; x <= W; x += W / 30) ctx.lineTo(x, base + Math.sin((x / W) * TAU * 1.5 + t * (0.5 + k * 0.35)) * amp);
+        ctx.lineTo(W, H);
+        ctx.closePath();
+        ctx.fillStyle = withAlpha(tint, 0.07 + k * 0.05);
+        ctx.fill();
+      }
+      break;
+    }
+  }
+  ctx.restore();
 }
 
 /** Repeating brand patterns. Ankara and Adire nod to Nigerian textiles; wheels echo the cart in the Duka mark. */
@@ -243,7 +340,7 @@ export const TOAST_RATIO = 0.24;
 export const PRODUCT_RATIO = 1.5;
 export const marqueeHeight = (size: number) => size * 2.2;
 
-function boxOf(el: El, m: Measure): Box {
+export function boxOf(el: El, m: Measure): Box {
   switch (el.type) {
     case "clip":
       return { x: el.cx - el.size / 2, y: el.cy - el.size / 2, w: el.size, h: el.size };
@@ -301,10 +398,12 @@ interface AnimState {
   /** 0–1: share of text typed / width wiped */
   reveal: number;
   kind: Motion["enter"];
+  /** A turn around the vertical axis (radians), drawn with perspective */
+  yaw: number;
 }
 
 function animState(motion: Motion | undefined, t: number, still: boolean, easing: Design["easing"], u: number): AnimState {
-  const s: AnimState = { alpha: 1, dx: 0, dy: 0, scale: 1, rot: 0, reveal: 1, kind: motion?.enter ?? "none" };
+  const s: AnimState = { alpha: 1, dx: 0, dy: 0, scale: 1, rot: 0, reveal: 1, kind: motion?.enter ?? "none", yaw: 0 };
   if (!motion || still) return s;
   const at = motion.at ?? 0;
   const dur = motion.dur ?? 0.7;
@@ -324,6 +423,14 @@ function animState(motion: Motion | undefined, t: number, still: boolean, easing
     case "words": s.reveal = raw; break;
     case "count": s.reveal = raw; s.alpha = clamp(raw * 4); break;
     case "grow": s.reveal = cubic(raw); s.alpha = clamp(raw * 4); break;
+    case "fly": {
+      const e = expo(raw);
+      s.alpha = clamp(raw * 3);
+      s.dx = (motion.from?.[0] ?? 0) * (1 - e);
+      s.dy = (motion.from?.[1] ?? 0) * (1 - e);
+      s.scale = 0.35 + 0.65 * e;
+      break;
+    }
   }
   // Idle loops ease in as the entrance finishes
   const live = t - at;
@@ -332,6 +439,11 @@ function animState(motion: Motion | undefined, t: number, still: boolean, easing
     case "pulse": s.scale *= 1 + 0.035 * Math.sin((live / 1.4) * TAU) * raw; break;
     case "spin": s.rot += live * 22; break;
     case "sway": s.rot += Math.sin((live / 3) * TAU) * 4 * raw; break;
+    case "tilt":
+      // A slow turn left and right, like a phone held up to the camera
+      s.yaw = Math.sin((live / 5) * TAU) * 0.2 * raw;
+      s.dy += Math.sin((live / 3.4) * TAU) * 8 * u * raw;
+      break;
   }
   return s;
 }
@@ -498,7 +610,11 @@ const TILE_ICONS = ["shirt", "shirt", "bag", "bag"];
  * A phone with a Duka screen, laid out on a 100-unit-wide grid so it scales
  * with any width. The data is illustrative: sample products and amounts.
  */
-function drawPhone(ctx: Ctx, el: PhoneEl, assets: Assets, u: number, m: Measure) {
+/** Seconds a flow screen takes to slide in, and how long before it the finger taps */
+export const FLOW_SLIDE = 0.38;
+export const FLOW_TAP_LEAD = 0.42;
+
+function drawPhone(ctx: Ctx, el: PhoneEl, assets: Assets, u: number, m: Measure, t = 0, still = true) {
   const { x, y, w } = el;
   const h = w * PHONE_RATIO;
   const R = w * 0.15;
@@ -525,7 +641,7 @@ function drawPhone(ctx: Ctx, el: PhoneEl, assets: Assets, u: number, m: Measure)
     ctx.fillStyle = "#050507";
     roundRect(ctx, x + w * 0.012, y + w * 0.012, w - w * 0.024, h - w * 0.024, R - w * 0.012);
     ctx.fill();
-  } else {
+  } else if (el.frame !== "none") {
     if (el.shadow !== false) softShadow(ctx, u, 1.4);
     ctx.fillStyle = "#0b0b0f";
     roundRect(ctx, x, y, w, h, R);
@@ -535,19 +651,17 @@ function drawPhone(ctx: Ctx, el: PhoneEl, assets: Assets, u: number, m: Measure)
     ctx.lineWidth = w * 0.006;
     ctx.stroke();
   }
-  const b = w * 0.035;
+  // "none": just the screen, for a phone that's already in a photo
+  const b = el.frame === "none" ? 0 : w * 0.035;
   const sx = x + b, sy = y + b, sw = w - b * 2, sh = h - b * 2;
   const f = sw / 100;
   const X = (v: number) => sx + v * f;
   const Y = (v: number) => sy + v * f;
   const ink = "#09090B", muted = "#71717A", line = "#E4E4E7";
-  const screenBg = el.screen === "chat" ? "#ECE5DD" : el.screen === "store" || el.screen === "product" || el.screen === "paid" || el.screen === "grid" || el.screen === "track" ? "#ffffff" : "#F7F7F8";
 
   ctx.save();
   roundRect(ctx, sx, sy, sw, sh, R - b);
   ctx.clip();
-  ctx.fillStyle = screenBg;
-  ctx.fillRect(sx, sy, sw, sh);
 
   const store = el.store?.trim() || "Adaeze Styles";
   const items = (el.items?.length ? el.items : DEFAULT_ITEMS).slice(0, 4);
@@ -579,12 +693,16 @@ function drawPhone(ctx: Ctx, el: PhoneEl, assets: Assets, u: number, m: Measure)
     return `₦${total.toLocaleString("en-US")}`;
   };
 
+  // One screen's contents (a flow draws two while they slide)
+  const paint = (screen: PhoneScreen) => {
+  ctx.fillStyle = screen === "chat" ? "#ECE5DD" : screen === "store" || screen === "product" || screen === "paid" || screen === "grid" || screen === "track" || screen === "add" ? "#ffffff" : "#F7F7F8";
+  ctx.fillRect(sx, sy, sw, sh);
   // Status bar
-  const onHeader = el.screen === "chat";
+  const onHeader = screen === "chat";
   tx("9:41", 9, 5.2, 3.6, 700, onHeader ? "#ffffff" : ink);
   rr(82, 3.4, 8, 3.6, 1.2, onHeader ? "#ffffff" : ink);
 
-  switch (el.screen) {
+  switch (screen) {
     case "store": {
       ctx.beginPath();
       ctx.arc(X(10), Y(19), 6 * f, 0, TAU);
@@ -894,6 +1012,50 @@ function drawPhone(ctx: Ctx, el: PhoneEl, assets: Assets, u: number, m: Measure)
       tx("Secure checkout with Duka Pay", 34, 170, 2.9, 600, muted, "left", 64);
       break;
     }
+    case "add": {
+      // The vendor's side: adding a product in the Duka Vendors app
+      const it = items[0];
+      ic("x", 9, 17, 3.6, ink);
+      tx("Add product", 50, 17, 5, 800, ink, "center", 60, "display");
+      tx("Save", 93, 17, 3.4, 800, el.accent, "right", 14);
+      tile(0, 5, 25, 42, 42);
+      rr(52, 25, 20, 20, 4, "#FAFAFA", line);
+      ic("sparkles", 62, 33, 5, muted);
+      tx("+ Photo", 62, 41, 2.8, 700, muted, "center", 18);
+      rr(75, 25, 20, 20, 4, "#FAFAFA", line);
+      ic("phone", 85, 33, 5, muted);
+      tx("Camera", 85, 41, 2.8, 700, muted, "center", 18);
+      tx("AI suggested a category", 52, 52, 2.6, 700, el.accent, "left", 44);
+      const field = (lab: string, val: string, vy: number, w = 90, vx = 5) => {
+        tx(lab, vx + 1, vy, 2.8, 700, muted, "left", w);
+        rr(vx, vy + 2.5, w, 9.5, 3, "#FAFAFA", line);
+        tx(val, vx + 3, vy + 7.3, 3.4, 700, ink, "left", w - 6);
+      };
+      field("Product name", it?.name ?? "New product", 72);
+      field("Price", it?.price ?? "₦0", 88, 43);
+      field("Stock", "12 in stock", 88, 43, 52);
+      tx("Category", 6, 104, 2.8, 700, muted, "left", 40);
+      let gx = 5;
+      ["New in", "Best sellers", "Sale"].forEach((c, i) => {
+        ctx.font = fontFor({ font: "body", weight: 700, size: 3 * f });
+        const cw = ctx.measureText(c).width / f + 7;
+        rr(gx, 107, cw, 7.4, 3.7, i === 0 ? el.accent : "#ffffff", i === 0 ? undefined : line);
+        tx(c, gx + cw / 2, 110.8, 3, 700, i === 0 ? onColor(el.accent) : ink, "center");
+        gx += cw + 2;
+      });
+      [["Pay on delivery", true], ["Low-stock alert", true], ["Show on Duka Discover", true]].forEach(([k, on], i) => {
+        const vy = 124 + i * 10;
+        tx(k as string, 6, vy, 3.2, 700, ink, "left", 60);
+        rr(82, vy - 3, 12, 6.4, 3.2, on ? el.accent : "#E4E4E7");
+        ctx.beginPath();
+        ctx.arc(X(on ? 90.8 : 85.2), Y(vy + 0.2), 2.4 * f, 0, TAU);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+      });
+      rr(5, 156, 90, 13, 6.5, el.accent);
+      tx("Publish product", 50, 162.5, 4.2, 800, onColor(el.accent), "center", 60, "display");
+      break;
+    }
     case "track": {
       ic("x", 9, 17, 3.6, ink);
       tx("Order #1042", 50, 17, 5, 800, ink, "center", 60, "display");
@@ -976,7 +1138,68 @@ function drawPhone(ctx: Ctx, el: PhoneEl, assets: Assets, u: number, m: Measure)
     }
   }
   // Home indicator
-  rr(35, sh / f - 3.2, 30, 1.2, 0.6, el.screen === "chat" ? "#00000055" : "#09090B66");
+  rr(35, sh / f - 3.2, 30, 1.2, 0.6, screen === "chat" ? "#00000055" : "#09090B66");
+  };
+
+  const steps = !still && el.flow?.length ? el.flow : null;
+  if (!steps) paint(el.screen);
+  else {
+    // The newest step that has started; it slides in over the one before
+    let i = 0;
+    steps.forEach((st, k) => {
+      if (t >= st.at) i = k;
+    });
+    const p = i > 0 ? clamp((t - steps[i].at) / FLOW_SLIDE) : 1;
+    if (p >= 1) paint(steps[i].screen);
+    else {
+      const e = cubic(p);
+      ctx.save();
+      ctx.translate(-sw * 0.3 * e, 0);
+      paint(steps[i - 1].screen);
+      ctx.restore();
+      ctx.fillStyle = `rgba(0,0,0,${(0.2 * e).toFixed(3)})`;
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.save();
+      ctx.translate(sw * (1 - e), 0);
+      ctx.shadowColor = "rgba(0,0,0,0.25)";
+      ctx.shadowBlur = 6 * f;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.shadowColor = "transparent";
+      paint(steps[i].screen);
+      ctx.restore();
+    }
+    // A fingertip that presses, with a ripple, just before each step
+    for (const st of steps) {
+      if (!st.tap) continue;
+      const d = t - (st.at - FLOW_TAP_LEAD);
+      if (d < -0.3 || d > 0.65) continue;
+      const tx0 = X(st.tap[0]);
+      const ty0 = Y(st.tap[1] < 0 ? sh / f + st.tap[1] : st.tap[1]);
+      if (d >= 0) {
+        const q = clamp(d / 0.5);
+        ctx.beginPath();
+        ctx.arc(tx0, ty0, (5 + 16 * cubic(q)) * f, 0, TAU);
+        ctx.fillStyle = withAlpha(el.accent.startsWith("#") ? el.accent : "#F6921E", 0.35 * (1 - q));
+        ctx.fill();
+      }
+      const a = clamp((d + 0.3) / 0.2) * (1 - clamp((d - 0.3) / 0.3));
+      const r = 6.5 * f * (d >= 0 && d < 0.18 ? 0.82 : 1);
+      ctx.save();
+      ctx.globalAlpha *= a;
+      ctx.shadowColor = "rgba(0,0,0,0.3)";
+      ctx.shadowBlur = 4 * f;
+      ctx.beginPath();
+      ctx.arc(tx0, ty0, r, 0, TAU);
+      ctx.fillStyle = "rgba(255,255,255,0.72)";
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.lineWidth = 0.7 * f;
+      ctx.strokeStyle = "rgba(9,9,11,0.35)";
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
   ctx.restore();
   // Dynamic island
   roundRect(ctx, x + w / 2 - w * 0.14, y + b + w * 0.02, w * 0.28, w * 0.075, w * 0.0375);
@@ -1195,6 +1418,19 @@ function drawDeco(ctx: Ctx, el: DecoEl, u: number) {
   }
 }
 
+/** How near the camera an element sits when it doesn't say (0 = the main plane) */
+export function depthOf(el: El): number {
+  if (el.depth !== undefined) return el.depth;
+  if (el.type === "deco") return el.kind === "prop" ? 0.3 : el.kind === "blob" || el.kind === "rays" || el.kind === "halftone" ? -0.5 : -0.2;
+  if (el.type === "phone") return 0.15;
+  if (el.type === "ui" || el.type === "toast" || el.type === "badge") return 0.4;
+  if (el.type === "confetti") return 0.6;
+  return 0;
+}
+
+/** Soft focus for things far behind or right up close (videos only) */
+const focusBlur = (depth: number, u: number) => (Math.abs(depth) >= 0.7 ? (Math.abs(depth) - 0.5) * 16 * u : 0);
+
 function drawElement(ctx: Ctx, el: El, t: number, still: boolean, design: Design, assets: Assets, u: number) {
   const m = measurer(ctx);
   const a = animState(el.motion, t, still, design.easing, u);
@@ -1204,9 +1440,13 @@ function drawElement(ctx: Ctx, el: El, t: number, still: boolean, design: Design
 
   ctx.save();
   ctx.globalAlpha *= a.alpha * (el.opacity ?? 1);
+  const blur = still ? 0 : focusBlur(depthOf(el), u);
+  if (blur > 0.5) ctx.filter = `blur(${blur.toFixed(1)}px)`;
   ctx.translate(cx + a.dx, cy + a.dy);
   ctx.rotate((((el.rotate ?? 0) + a.rot) * Math.PI) / 180);
   ctx.scale(a.scale, a.scale);
+  // A turn in depth: narrower as it turns, the near edge taller (a perspective skew)
+  if (a.yaw) ctx.transform(Math.cos(a.yaw), Math.sin(a.yaw) * 0.16, 0, 1, 0, 0);
   ctx.translate(-cx, -cy);
   if (a.kind === "wipe" && a.reveal < 1) {
     ctx.beginPath();
@@ -1266,8 +1506,23 @@ function drawElement(ctx: Ctx, el: El, t: number, still: boolean, design: Design
         // Cut-outs and 3D stickers: the shadow follows the picture
         const k = Math.min(el.w / img.width, el.h / img.height);
         softShadow(ctx, u, 0.9);
-        ctx.drawImage(img, el.x + (el.w - img.width * k) / 2, el.y + (el.h - img.height * k) / 2, img.width * k, img.height * k);
+        const ix = el.x + (el.w - img.width * k) / 2, iy = el.y + (el.h - img.height * k) / 2;
+        ctx.drawImage(img, ix, iy, img.width * k, img.height * k);
         shadow(ctx, false, u);
+        if (el.screen) {
+          // Map a phone screen onto the photo's phone: an affine fit through three corners
+          const P = (p: [number, number]) => [ix + p[0] * img.width * k, iy + p[1] * img.height * k] as const;
+          const [tl, tr, bl] = [P(el.screen.tl), P(el.screen.tr), P(el.screen.bl)];
+          const sw = Math.hypot(tr[0] - tl[0], tr[1] - tl[1]);
+          const sh = sw * PHONE_RATIO;
+          ctx.save();
+          ctx.transform((tr[0] - tl[0]) / sw, (tr[1] - tl[1]) / sw, (bl[0] - tl[0]) / sh, (bl[1] - tl[1]) / sh, tl[0], tl[1]);
+          roundRect(ctx, 0, 0, sw, sh, sw * 0.1);
+          ctx.fillStyle = "#0b0b0f";
+          ctx.fill();
+          drawPhone(ctx, { ...el.screen.phone, type: "phone", x: sw * 0.02, y: sw * 0.02, w: sw * 0.96, frame: "none", shadow: false }, assets, u, m, t, still);
+          ctx.restore();
+        }
         break;
       }
       if (el.shadow) {
@@ -1386,7 +1641,23 @@ function drawElement(ctx: Ctx, el: El, t: number, still: boolean, design: Design
       break;
     }
     case "phone":
-      drawPhone(ctx, el, assets, u, m);
+      drawPhone(ctx, el, assets, u, m, t, still);
+      if (a.yaw) {
+        // Light glancing off the glass as it turns
+        const R = el.w * 0.15;
+        const h = el.w * PHONE_RATIO;
+        const sweep = el.x + el.w * (0.5 + a.yaw * 3);
+        ctx.save();
+        roundRect(ctx, el.x, el.y, el.w, h, R);
+        ctx.clip();
+        const g = ctx.createLinearGradient(sweep - el.w * 0.5, el.y, sweep + el.w * 0.5, el.y + h * 0.35);
+        g.addColorStop(0, "rgba(255,255,255,0)");
+        g.addColorStop(0.5, `rgba(255,255,255,${(0.1 + Math.abs(a.yaw) * 0.6).toFixed(3)})`);
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(el.x, el.y, el.w, h);
+        ctx.restore();
+      }
       break;
     case "toast": {
       const h = el.w * TOAST_RATIO;
@@ -1561,8 +1832,63 @@ function drawElement(ctx: Ctx, el: El, t: number, still: boolean, design: Design
 
 export function drawScene(ctx: Ctx, scene: Scene, t: number, still: boolean, design: Design, assets: Assets) {
   const u = Math.min(design.width, design.height) / 1080;
-  drawBackground(ctx, scene.bg, design.width, design.height, still ? 0 : t, assets);
-  for (const el of scene.elements) drawElement(ctx, el, t, still, design, assets, u);
+  const { width: W, height: H } = design;
+  // A slow, eased camera move. Each layer follows it by its depth (parallax):
+  // the background barely, the main plane fully, near things more. Zoom
+  // never drops below 1, so no edges show.
+  let s = 1, dx = 0;
+  if (!still && scene.camera) {
+    const p = cubic(clamp(t / Math.max(0.1, scene.duration)));
+    const cam = scene.camera;
+    s = cam === "in" ? 1 + 0.07 * p : cam === "out" ? 1.07 - 0.07 * p : 1.05;
+    dx = cam === "left" ? W * 0.02 * (1 - 2 * p) : cam === "right" ? -W * 0.02 * (1 - 2 * p) : 0;
+  }
+  const camera = (depth: number) => {
+    const f = Math.max(0.15, 1 + depth);
+    const z = Math.max(1, 1 + (s - 1) * f);
+    ctx.translate(W / 2 + dx * f, H / 2);
+    ctx.scale(z, z);
+    ctx.translate(-W / 2, -H / 2);
+  };
+  const moving = s !== 1 || dx !== 0;
+  ctx.save();
+  if (moving) camera(-0.75);
+  drawBackground(ctx, scene.bg, W, H, still ? 0 : t, assets);
+  ctx.restore();
+  for (const el of scene.elements) {
+    if (!moving) {
+      drawElement(ctx, el, t, still, design, assets, u);
+      continue;
+    }
+    ctx.save();
+    camera(depthOf(el));
+    drawElement(ctx, el, t, still, design, assets, u);
+    ctx.restore();
+  }
+}
+
+/**
+ * How long a scene has already been animating when it becomes the current
+ * one: its clock starts as the transition into it begins, so its words and
+ * stickers come in during the cut instead of after an empty moment.
+ */
+export const sceneLead = (design: Design, index: number) => (index > 0 && design.scenes[index - 1].transition !== "cut" ? TRANSITION : 0);
+
+/** Two reusable full-size layers for transitions (none outside a browser) */
+const layers: (HTMLCanvasElement | OffscreenCanvas | null)[] = [null, null];
+function offscreen(k: 0 | 1, W: number, H: number) {
+  let c = layers[k];
+  if (!c) {
+    if (typeof OffscreenCanvas !== "undefined") c = new OffscreenCanvas(W, H);
+    else if (typeof document !== "undefined") c = document.createElement("canvas");
+    else return null;
+    layers[k] = c;
+  }
+  if (c.width !== W || c.height !== H) {
+    c.width = W;
+    c.height = H;
+  }
+  return c;
 }
 
 /** Which scene plays at global time t, and how far into it we are. */
@@ -1594,11 +1920,11 @@ export function drawFrame(ctx: Ctx, design: Design, assets: Assets, t: number, o
     const both = (a: () => void, b: () => void) => {
       ctx.save();
       a();
-      drawScene(ctx, scene, local, false, design, assets);
+      drawScene(ctx, scene, local + sceneLead(design, index), false, design, assets);
       ctx.restore();
       ctx.save();
       b();
-      drawScene(ctx, next, 0, false, design, assets);
+      drawScene(ctx, next, into, false, design, assets);
       ctx.restore();
     };
     const scaleAt = (s: number) => {
@@ -1606,7 +1932,69 @@ export function drawFrame(ctx: Ctx, design: Design, assets: Assets, t: number, o
       ctx.scale(s, s);
       ctx.translate(-W / 2, -H / 2);
     };
+    // Transitions that blur draw each scene once to a layer, then the layer
+    const layer = (k: 0 | 1, sc: Scene, at: number) => {
+      const c = offscreen(k, W, H);
+      if (!c) return null;
+      const lc = c.getContext("2d") as Ctx;
+      lc.setTransform(1, 0, 0, 1, 0, 0);
+      lc.clearRect(0, 0, W, H);
+      drawScene(lc, sc, at, false, design, assets);
+      return c;
+    };
+    const ease = (q: number) => (q < 0.5 ? 4 * q * q * q : 1 - (-2 * q + 2) ** 3 / 2);
+    const u = Math.min(W, H) / 1080;
     switch (scene.transition) {
+      case "blur": {
+        // A zoom through a focus pull: the old scene rushes past, the new one pulls into focus
+        const q = clamp(into / TRANSITION);
+        const e = ease(q);
+        const out = layer(0, scene, local + sceneLead(design, index));
+        const inn = layer(1, next, into);
+        if (!out || !inn) {
+          both(() => scaleAt(1 + 0.2 * p), () => (ctx.globalAlpha = p));
+          break;
+        }
+        ctx.save();
+        scaleAt(1 + 0.3 * e);
+        ctx.filter = `blur(${(e * 22 * u).toFixed(1)}px)`;
+        ctx.globalAlpha = 1 - e;
+        ctx.drawImage(out, 0, 0);
+        ctx.restore();
+        ctx.save();
+        scaleAt(0.86 + 0.14 * e);
+        ctx.filter = `blur(${((1 - e) * 22 * u).toFixed(1)}px)`;
+        ctx.globalAlpha = e;
+        ctx.drawImage(inn, 0, 0);
+        ctx.restore();
+        break;
+      }
+      case "whip": {
+        // A fast pan: both scenes smear sideways while they move fastest
+        const q = clamp(into / TRANSITION);
+        const e = ease(q);
+        const speed = Math.sin(Math.PI * q);
+        const out = layer(0, scene, local + sceneLead(design, index));
+        const inn = layer(1, next, into);
+        if (!out || !inn) {
+          both(() => ctx.translate(-W * p, 0), () => ctx.translate(W * (1 - p), 0));
+          break;
+        }
+        const smear = (img: HTMLCanvasElement | OffscreenCanvas, x: number) => {
+          const n = 6;
+          const spread = speed * W * 0.06;
+          for (let k = 0; k < n; k++) {
+            ctx.globalAlpha = k === 0 ? 1 : 0.5 / n;
+            ctx.drawImage(img, x - spread * (k / n), 0);
+          }
+          ctx.globalAlpha = 1;
+        };
+        ctx.save();
+        smear(out, -W * e);
+        smear(inn, W * (1 - e));
+        ctx.restore();
+        break;
+      }
       case "slide":
         both(() => ctx.translate(-W * p, 0), () => ctx.translate(W * (1 - p), 0));
         break;
@@ -1639,7 +2027,7 @@ export function drawFrame(ctx: Ctx, design: Design, assets: Assets, t: number, o
         both(() => undefined, () => (ctx.globalAlpha = p));
     }
   } else {
-    drawScene(ctx, scene, local, false, design, assets);
+    drawScene(ctx, scene, local + sceneLead(design, index), false, design, assets);
   }
   if (design.captions && scene.vo) drawCaptions(ctx, design, scene, local);
   ctx.restore();
@@ -1667,15 +2055,21 @@ function drawCaptions(ctx: Ctx, design: Design, scene: Scene, local: number) {
   const chunks = captionChunks(scene.vo ?? "");
   const n = chunks.reduce((a, c) => a + c.length, 0);
   if (!n) return;
-  const start = 0.25, end = Math.max(start + 0.6, scene.duration - 0.45);
+  // Follow the voice word by word when its timing is known; else spread evenly
+  const synced = scene.words && scene.words.length === n ? scene.words : null;
+  const start = synced ? synced[0] : 0.25, end = Math.max(start + 0.6, scene.duration - 0.45);
   if (local < start) return;
   const per = (end - start) / n;
-  const wi = Math.min(n - 1, Math.floor((local - start) / per));
+  let wi = Math.min(n - 1, Math.floor((local - start) / per));
+  if (synced) {
+    wi = 0;
+    while (wi < n - 1 && synced[wi + 1] <= local) wi++;
+  }
   let acc = 0, ci = 0;
   while (ci < chunks.length && acc + chunks[ci].length <= wi) acc += chunks[ci++].length;
   const chunk = chunks[Math.min(ci, chunks.length - 1)];
   const inChunk = wi - acc;
-  const since = local - start - acc * per;
+  const since = local - (synced ? synced[acc] : start + acc * per);
   const { width: W, height: H } = design;
   const u = Math.min(W, H) / 1080;
   let size = 58 * u;

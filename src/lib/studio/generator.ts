@@ -75,11 +75,11 @@ export const LAYOUTS: { id: LayoutId; name: string }[] = [
 
 /** Which layouts can show each kind of post */
 const FITS: Record<Shape, LayoutId[]> = {
-  hero: ["showcase", "people", "trio", "features", "tilt", "duo", "giant", "orbit", "stack", "spotlight", "split", "bold", "collage", "frame", "tape"],
-  promo: ["showcase", "people", "trio", "tilt", "orbit", "giant", "burst", "ticket", "spotlight", "split", "bold", "frame"],
-  tip: ["tilt", "people", "giant", "showcase", "tip", "frame", "split", "spotlight"],
-  stat: ["showcase", "trio", "tilt", "ticket", "burst", "spotlight", "split", "collage", "frame"],
-  list: ["stack", "features", "showcase", "tilt", "checklist", "split", "spotlight", "tape"],
+  hero: ["showcase", "float", "desk", "people", "trio", "features", "tilt", "duo", "giant", "orbit", "stack", "spotlight", "split", "bold", "collage", "frame", "tape"],
+  promo: ["showcase", "float", "desk", "people", "trio", "tilt", "orbit", "giant", "burst", "ticket", "spotlight", "split", "bold", "frame"],
+  tip: ["tilt", "people", "float", "giant", "showcase", "tip", "frame", "split", "spotlight"],
+  stat: ["showcase", "float", "desk", "trio", "tilt", "ticket", "burst", "spotlight", "split", "collage", "frame"],
+  list: ["stack", "desk", "features", "showcase", "tilt", "checklist", "split", "spotlight", "tape"],
   steps: ["stack", "steps"],
   question: ["giant", "tilt", "question", "frame", "collage", "bold"],
   versus: ["versus"],
@@ -99,7 +99,7 @@ export function posterVariety(cat: CategoryId | "all" = "all"): number {
   return pool.reduce((n, p) => n + layoutsFor(p.shape, p as Content).length, 0) * PALETTES.length;
 }
 
-const PALETTE_WEIGHTS: Record<string, number> = {
+export const PALETTE_WEIGHTS: Record<string, number> = {
   white: 12,
   ink: 4,
   cream: 4,
@@ -142,7 +142,7 @@ export function rng(seed: number) {
 }
 const pickOf = <T>(r: () => number, xs: readonly T[]): T =>
   xs[Math.floor(r() * xs.length) % xs.length];
-function weighted(r: () => number, w: Record<string, number>): string {
+export function weighted(r: () => number, w: Record<string, number>): string {
   const total = Object.values(w).reduce((a, b) => a + b, 0);
   let x = r() * total;
   for (const [k, v] of Object.entries(w)) if ((x -= v) < 0) return k;
@@ -171,6 +171,9 @@ function artFor(c: Content, base: string[], cat: CategoryId): string[] {
   const all = [...base, ...clipsFor(text, []), ...categoryById(cat).clips];
   return [...new Set(all)].filter((n) => CLIPS.some((x) => x.name === n));
 }
+
+/** A poster choice for one post (used by the video generator for its beats) */
+export const choicePost = (post: Post, seed: number, layout?: LayoutId) => choose(post, seed, 0, layout);
 
 function choose(
   post: Post,
@@ -1884,7 +1887,13 @@ export interface RenderOpts {
 }
 
 /** The finished poster (or a short animation of it) */
-export function renderChoice(choice: GenChoice, o: RenderOpts): Design {
+function layoutScene(g: G, choice: GenChoice): Scene {
+  const fits = layoutsFor(choice.shape, choice.content);
+  const layout = fits.includes(choice.layout) ? choice.layout : fits[0];
+  return isPro(layout) ? PRO_LAYOUT_FNS[layout as ProLayoutId](g) : LAYOUT_FNS[layout as Exclude<LayoutId, ProLayoutId>](g);
+}
+
+export function renderChoice(choice: GenChoice, o: RenderOpts & { shot?: (g: G) => Scene }): Design {
   const palette = paletteById(choice.paletteId);
   const input: BuildInput = {
     format: o.format,
@@ -1906,9 +1915,7 @@ export function renderChoice(choice: GenChoice, o: RenderOpts): Design {
     r,
     pick: (xs) => pickOf(r, xs),
   };
-  const fits = layoutsFor(choice.shape, choice.content);
-  const layout = fits.includes(choice.layout) ? choice.layout : fits[0];
-  const s = isPro(layout) ? PRO_LAYOUT_FNS[layout as ProLayoutId](g) : LAYOUT_FNS[layout as Exclude<LayoutId, ProLayoutId>](g);
+  const s = o.shot ? o.shot(g) : layoutScene(g, choice);
   return {
     width: o.format.width,
     height: o.format.height,

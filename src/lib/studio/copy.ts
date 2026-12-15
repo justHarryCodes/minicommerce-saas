@@ -9,7 +9,7 @@ import type { Template } from "./templates";
 
 /** What Duka does, in plain words. Keep this list true. */
 export const DUKA_FACTS = [
-  "Duka (dukanigeria.com) lets Nigerian vendors create an online store for free, with their own store link (storename.dukanigeria.com).",
+  "Duka (dukanigeria.com) is online store software (SaaS) for Nigerian businesses, not a shop: it lets vendors create their own online store for free, with their own store link (storename.dukanigeria.com).",
   "Vendors add products with photos, prices and stock, and can also sell bookable services.",
   "Customers browse the store, order and pay in one place. Vendors see orders in their dashboard and can chat with customers on WhatsApp.",
   "Payments: Duka Pay (online payments, confirmed automatically) or bank transfer (the vendor confirms it).",

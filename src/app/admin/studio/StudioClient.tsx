@@ -25,7 +25,6 @@ import { VOICE_TIPS, durationsFromAlignment, elevenLabsScript, srt, teamScript, 
 const card = { background: "var(--bg)", borderColor: "var(--border)" };
 const input = { background: "var(--bg)", borderColor: "var(--border)", color: "var(--text-primary)" };
 const DRAFTS = "duka-studio-drafts";
-const VOICE_ID = "duka-studio-voice-id";
 
 interface StudioState {
   templateId: string;
@@ -149,8 +148,7 @@ export default function StudioClient() {
   const [voice, setVoice] = useState<Voice | null>(null);
   /** Scene lengths from a generated voice track (exact sync) */
   const [timing, setTiming] = useState<number[] | null>(null);
-  const [voiceApi, setVoiceApi] = useState<{ enabled: boolean; voiceId: string | null } | null>(null);
-  const [voiceId, setVoiceId] = useState("");
+  const [voiceApi, setVoiceApi] = useState<{ enabled: boolean; voice: string } | null>(null);
   const [platform, setPlatform] = useState<Platform>("instagram");
   const [ideaId, setIdeaId] = useState("");
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -166,11 +164,10 @@ export default function StudioClient() {
   useEffect(() => {
     ensureFonts().then(() => setFontsReady(true));
     setDrafts(readDrafts());
-    setVoiceId(localStorage.getItem(VOICE_ID) ?? "");
     fetch("/api/admin/studio/voice")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setVoiceApi(d ? { enabled: Boolean(d.enabled), voiceId: d.voiceId ?? null } : { enabled: false, voiceId: null }))
-      .catch(() => setVoiceApi({ enabled: false, voiceId: null }));
+      .then((d) => setVoiceApi(d ? { enabled: Boolean(d.enabled), voice: String(d.voice ?? "") } : { enabled: false, voice: "" }))
+      .catch(() => setVoiceApi({ enabled: false, voice: "" }));
   }, []);
 
   // Text is measured with the real fonts once they've loaded
@@ -407,15 +404,12 @@ export default function StudioClient() {
   };
 
   const generateVoice = async () => {
-    const id = voiceId.trim() || voiceApi?.voiceId || "";
-    if (!id) return toast.error("Paste an ElevenLabs voice ID first.");
-    localStorage.setItem(VOICE_ID, voiceId.trim());
     setPlaying(false);
     setBusy("voice");
     try {
       // Time the read against the scenes without any earlier exact timing
       const plain = buildDesign(s.templateId, { ...baseInput, durations: null });
-      const res = await fetch("/api/admin/studio/voice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: elevenLabsScript(plain), voiceId: id }) });
+      const res = await fetch("/api/admin/studio/voice", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: elevenLabsScript(plain) }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "ElevenLabs couldn't make the audio.");
       const bytes = Uint8Array.from(atob(data.audio), (ch) => ch.charCodeAt(0));
@@ -723,7 +717,7 @@ export default function StudioClient() {
             {voiceApi?.enabled && (
               <div className="space-y-2 rounded-lg border p-3" style={{ borderColor: "var(--border)" }}>
                 <p className="text-[12px] font-bold" style={{ color: "var(--text-primary)" }}>Generate with ElevenLabs</p>
-                <input value={voiceId} onChange={(e) => setVoiceId(e.target.value)} placeholder={voiceApi.voiceId ? `Voice ID (default ${voiceApi.voiceId.slice(0, 6)}…)` : "Paste a voice ID"} className="w-full rounded-md border px-2 py-1.5 text-sm" style={input} aria-label="ElevenLabs voice ID" />
+                <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>Read by {voiceApi.voice}, Duka&apos;s brand voice. Lines said before play from the sound library at no cost.</p>
                 <button type="button" disabled={Boolean(busy)} onClick={generateVoice} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-2 text-sm font-bold text-white disabled:opacity-60 dark:bg-white dark:text-zinc-900">
                   {busy === "voice" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />} {busy === "voice" ? "Making the voice…" : "Generate voice & sync scenes"}
                 </button>

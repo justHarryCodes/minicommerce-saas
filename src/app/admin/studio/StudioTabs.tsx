@@ -1,16 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { LayoutGrid, PenTool } from "lucide-react";
+import { Clapperboard, LayoutGrid, PenTool } from "lucide-react";
 import GeneratorClient from "./GeneratorClient";
 import StudioClient from "./StudioClient";
+import VideoClient from "./VideoClient";
 
-// Two ways to make content: the poster generator (endless ready-made
-// posters by category) and the Studio editor (templates, animations and
-// voice-over Reels).
+// Three ways to make content: the poster generator (endless ready-made
+// posters by category), the video generator (endless short videos) and the
+// Studio editor (templates, animations and voice-over Reels).
 
 const TABS = [
   { id: "generator", name: "Poster generator", hint: "Endless posters by category", icon: LayoutGrid },
+  { id: "video", name: "Video generator", hint: "Reels, TikTok & Shorts", icon: Clapperboard },
   { id: "editor", name: "Studio editor", hint: "Templates, Reels & voice-over", icon: PenTool },
 ] as const;
 
@@ -39,7 +41,7 @@ export default function StudioTabs() {
           </button>
         ))}
       </div>
-      {tab === "generator" ? <GeneratorClient /> : <StudioClient />}
+      {tab === "generator" ? <GeneratorClient /> : tab === "video" ? <VideoClient /> : <StudioClient />}
     </div>
   );
 }

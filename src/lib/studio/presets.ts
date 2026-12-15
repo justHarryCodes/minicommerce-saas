@@ -109,7 +109,7 @@ export const STICKERS: { src: string; label: string; aspect: number }[] = [
 /** Width ÷ height of a sticker (1 when unknown) */
 export const stickerAspect = (src: string) => STICKERS.find((x) => x.src === src)?.aspect ?? 1;
 
-export type ScreenKind = "store" | "checkout" | "orders" | "chat" | "product" | "paid" | "grid" | "cart" | "track";
+export type ScreenKind = "store" | "checkout" | "orders" | "chat" | "product" | "paid" | "grid" | "cart" | "track" | "add";
 
 /** Everything a template can show. Templates use the fields they need. */
 export interface Content {

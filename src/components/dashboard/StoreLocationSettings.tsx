@@ -118,7 +118,7 @@ export default function StoreLocationSettings({ storeId }: { storeId: string }) 
                 <p className="text-sm font-semibold text-surface-900 dark:text-white">Map pin (recommended)</p>
                 <p className="text-xs text-surface-500 dark:text-surface-400">
                   {loc.lat != null
-                    ? <span className="inline-flex items-center gap-1 text-green-700 dark:text-green-400"><CheckCircle2 className="h-3.5 w-3.5" /> Pin set. Shoppers see "about 3 km away", never the pin.</span>
+                    ? <span className="inline-flex items-center gap-1 text-green-700 dark:text-green-400"><CheckCircle2 className="h-3.5 w-3.5" /> Pin set. Shoppers see &ldquo;about 3 km away&rdquo;, never the pin.</span>
                     : "Lets the app show how far you are. Do this from your shop or where you send orders from."}
                 </p>
               </div>

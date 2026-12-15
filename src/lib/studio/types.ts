@@ -7,8 +7,8 @@
 // the live preview, PNG exports and every MP4 frame, so they always match.
 
 export type Easing = "smooth" | "bouncy" | "snappy";
-export type Enter = "none" | "fade" | "rise" | "drop" | "left" | "right" | "pop" | "zoom" | "type" | "wipe" | "words" | "count" | "grow";
-export type Loop = "none" | "float" | "pulse" | "spin" | "sway";
+export type Enter = "none" | "fade" | "rise" | "drop" | "left" | "right" | "pop" | "zoom" | "type" | "wipe" | "words" | "count" | "grow" | "fly";
+export type Loop = "none" | "float" | "pulse" | "spin" | "sway" | "tilt";
 
 export interface Motion {
   enter?: Enter;
@@ -17,6 +17,8 @@ export interface Motion {
   /** Entrance length in seconds */
   dur?: number;
   loop?: Loop;
+  /** "fly": where it flies in from, as a px offset from its place (a burst flies out from the middle) */
+  from?: [number, number];
 }
 
 /** A flat colour or a linear gradient (angle in degrees, 0 = left→right) */
@@ -24,6 +26,12 @@ export type Paint = string | { from: string; to: string; angle: number };
 
 interface Base {
   opacity?: number;
+  /**
+   * Videos: how near the camera it sits, -1 (far) to 1 (near); 0 is the
+   * main plane. Camera moves shift near things more (parallax), and things
+   * far behind or right up close are softly out of focus.
+   */
+  depth?: number;
   /** Degrees */
   rotate?: number;
   motion?: Motion;
@@ -95,6 +103,11 @@ export interface ImageEl extends Base {
   shadow?: boolean;
   /** A soft shadow that follows the picture's shape (transparent PNGs) */
   drop?: boolean;
+  /**
+   * A phone held in the photo: its screen's top-left, top-right and
+   * bottom-left corners (fractions of the picture), where a Duka screen is drawn
+   */
+  screen?: { tl: [number, number]; tr: [number, number]; bl: [number, number]; phone: Omit<PhoneEl, "type" | "x" | "y" | "w"> };
 }
 
 export interface LogoEl extends Base {
@@ -173,7 +186,7 @@ export interface IconEl extends Base {
   pad?: number;
 }
 
-export type PhoneScreen = "store" | "checkout" | "orders" | "chat" | "product" | "paid" | "grid" | "cart" | "track";
+export type PhoneScreen = "store" | "checkout" | "orders" | "chat" | "product" | "paid" | "grid" | "cart" | "track" | "add";
 
 export interface PhoneItem {
   name: string;
@@ -200,7 +213,20 @@ export interface PhoneEl extends Base {
   total?: string;
   shadow?: boolean;
   /** "titanium": a metal rim with side buttons, like a current flagship */
-  frame?: "black" | "titanium" | "light";
+  frame?: "black" | "titanium" | "light" | "none";
+  /**
+   * Videos: the phone moves through these screens (stills show `screen`).
+   * Each step slides in at `at` seconds; `tap` is where a finger taps the
+   * screen before it (0–100 across, down from the top; negative counts up
+   * from the bottom), just before the step.
+   */
+  flow?: FlowStep[];
+}
+
+export interface FlowStep {
+  screen: PhoneScreen;
+  at: number;
+  tap?: [number, number];
 }
 
 /** A phone notification: "New order · ₦18,500". Height is w × 0.24. */
@@ -314,7 +340,9 @@ export interface ClipColors {
   light: string;
 }
 
-export type DecoKind = "swoosh" | "orbit" | "slabs" | "glowline" | "seal" | "hangtag" | "pinbadge" | "ribbon" | "blob" | "rays" | "squiggle" | "arrow" | "sparkles" | "dots" | "rings" | "zigzag" | "underline" | "plus" | "wave" | "corners" | "halftone" | "stars";
+export type DecoKind = "prop" | "swoosh" | "orbit" | "slabs" | "glowline" | "seal" | "hangtag" | "pinbadge" | "ribbon" | "blob" | "rays" | "squiggle" | "arrow" | "sparkles" | "dots" | "rings" | "zigzag" | "underline" | "plus" | "wave" | "corners" | "halftone" | "stars";
+
+export type PropKind = "bag" | "box" | "card" | "gift" | "sphere" | "cartbadge" | "shield" | "bubble";
 
 /** A decorative shape that fills its box */
 export interface DecoEl extends Base {
@@ -329,6 +357,8 @@ export interface DecoEl extends Base {
   seed?: number;
   /** Line width for strokes (defaults to the box size) */
   line?: number;
+  /** Which 3D prop to draw ("prop"): bag, box, card, gift, sphere, cartbadge, shield, bubble */
+  prop?: PropKind;
   /** Words on a badge ("seal", "hangtag", "pinbadge", "ribbon") */
   text?: string;
   text2?: string;
@@ -337,7 +367,7 @@ export interface DecoEl extends Base {
   ink2?: string;
 }
 
-export type UiKind = "search" | "cart" | "paid" | "link" | "callout" | "stat" | "delivery" | "feature" | "notify" | "social" | "product" | "info";
+export type UiKind = "search" | "cart" | "paid" | "link" | "callout" | "stat" | "delivery" | "feature" | "notify" | "social" | "product" | "info" | "dash" | "laptop";
 
 /**
  * A floating piece of app UI (the cards that hover around phones in app
@@ -376,7 +406,12 @@ export interface Background {
   glow?: string[];
   /** A repeating brand pattern drawn over the colour (drifts in animations) */
   pattern?: { kind: PatternKind; color: string; opacity?: number };
+  /** A moving backdrop (videos): a 3D floor, rising soft lights, an aurora or waves, in `tint` */
+  motion?: BgMotion;
+  tint?: string;
 }
+
+export type BgMotion = "floor" | "bokeh" | "aurora" | "waves";
 
 export interface Scene {
   duration: number;
@@ -386,9 +421,19 @@ export interface Scene {
   transition?: Transition;
   /** Voice-over line for this scene (on-screen spelling: ₦, 24/7…) */
   vo?: string;
+  /**
+   * When each caption word is spoken (seconds into the scene), from the
+   * voice-over's own timing. Without it, captions spread evenly.
+   */
+  words?: number[];
+  /** A slow camera move across the whole scene (videos): push in, pull out or pan */
+  camera?: Camera;
 }
 
-export type Transition = "fade" | "slide" | "cut" | "zoom" | "wipe" | "circle" | "push";
+export type Camera = "in" | "out" | "left" | "right";
+
+/** "blur": a zoom through a focus pull; "whip": a fast pan with motion blur */
+export type Transition = "fade" | "slide" | "cut" | "zoom" | "wipe" | "circle" | "push" | "blur" | "whip";
 
 /** Burned-in captions (the scene's voice-over, a few words at a time) */
 export interface Captions {
@@ -399,12 +444,23 @@ export interface Captions {
   y: number;
 }
 
+export type MusicMood = "afro" | "amapiano" | "pop" | "chill";
+
+/** The soundtrack, made in the browser: original music and sound effects (nothing to license) */
+export interface Soundtrack {
+  /** Background music, or none */
+  music?: { mood: MusicMood; seed: number; bpm: number } | null;
+  /** Whooshes on cuts, pops on stickers, taps and payment chimes */
+  sfx?: boolean;
+}
+
 export interface Design {
   width: number;
   height: number;
   scenes: Scene[];
   easing: Easing;
   captions?: Captions;
+  audio?: Soundtrack;
 }
 
 export const MAX_SECONDS = 60;
