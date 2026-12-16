@@ -67,6 +67,9 @@ CREATE INDEX IF NOT EXISTS social_cart_links_order ON social_cart_links (order_i
 ALTER TABLE social_connections ADD COLUMN IF NOT EXISTS business_id TEXT;
 ALTER TABLE social_connections ADD COLUMN IF NOT EXISTS catalog_synced_at TIMESTAMPTZ;
 ALTER TABLE social_connections ADD COLUMN IF NOT EXISTS catalog_error TEXT;
+-- Why the bot's last reply didn't reach the customer (cleared once one is delivered)
+ALTER TABLE social_connections ADD COLUMN IF NOT EXISTS delivery_error TEXT;
+ALTER TABLE social_connections ADD COLUMN IF NOT EXISTS delivery_error_at TIMESTAMPTZ;
 
 -- One row per catalog item: which Duka product/variant it is, and what each
 -- side looked like at the last sync (to tell who changed what)

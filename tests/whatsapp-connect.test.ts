@@ -103,7 +103,7 @@ describe("onboard", () => {
 
   it("connects cleanly when every step works", async () => {
     meta({ "66666": ok({ status: "CONNECTED", platform_type: "CLOUD_API" }) });
-    expect(await onboard("store-1", "T", ids)).toEqual({ ok: true, warning: null });
+    expect(await onboard("store-1", "T", ids)).toEqual({ ok: true, warning: null, businessApp: false });
     expect(insert()![1]?.[7]).toBeNull();
   });
 

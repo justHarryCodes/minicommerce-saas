@@ -170,8 +170,41 @@ export async function sendWhatsApp(
     ).catch(() => {});
     await query(`UPDATE social_conversations SET last_outbound_at = NOW(), updated_at = NOW() WHERE id = $1`, [conversationId]).catch(() => {});
   }
-  if (!res.ok) console.error("[whatsapp] send failed:", res.error);
+  if (!res.ok) {
+    console.error("[whatsapp] send failed:", res.error);
+    await recordDeliveryError(conn.external_id, `Meta refused the reply: ${res.error}`);
+  }
   return res.ok ? { ok: true, id } : { ok: false, error: res.error };
+}
+
+/**
+ * Why replies aren't reaching customers, for the dashboard. null clears it
+ * (a reply was delivered). Never throws.
+ */
+export async function recordDeliveryError(phoneNumberId: string, error: string | null): Promise<void> {
+  await query(
+    error
+      ? `UPDATE social_connections SET delivery_error = $2, delivery_error_at = NOW() WHERE channel = 'whatsapp' AND external_id = $1`
+      : `UPDATE social_connections SET delivery_error = NULL, delivery_error_at = NULL WHERE channel = 'whatsapp' AND external_id = $1 AND delivery_error IS NOT NULL`,
+    error ? [phoneNumberId, error.slice(0, 500)] : [phoneNumberId],
+  ).catch(() => {});
+}
+
+/** Meta's delivery-failure status, in words (keeps the code for support). */
+export function deliveryFailure(e: { code?: number; title?: string; message?: string; error_data?: { details?: string } } | undefined): string {
+  const code = e?.code;
+  const known: Record<number, string> = {
+    131037: "Meta hasn't approved this number's display name yet. Check it in WhatsApp Manager -> Phone numbers; replies start once it's approved.",
+    131042: "Meta has a payment problem with this WhatsApp account. Add or fix the payment method in WhatsApp Manager -> Payment settings.",
+    131031: "Meta has locked or restricted this WhatsApp account. Check WhatsApp Manager -> Account quality.",
+    131026: "The customer's WhatsApp couldn't receive the message (old app version, or not on WhatsApp).",
+    131047: "More than 24 hours passed since the customer's last message, so WhatsApp only allows template messages.",
+    131056: "Too many messages to this customer in a short time. Wait a moment and try again.",
+    130497: "Meta doesn't allow this business to message customers in that country.",
+    368: "Meta has temporarily blocked this account from sending for policy reasons. Check WhatsApp Manager -> Account quality.",
+  };
+  const why = (code && known[code]) || [e?.title, e?.error_data?.details ?? e?.message].filter(Boolean).join(": ") || "unknown reason";
+  return `A reply couldn't be delivered. ${why}${code ? ` (#${code})` : ""}`;
 }
 
 /** Blue ticks + "typing…" while the bot works out the reply. */

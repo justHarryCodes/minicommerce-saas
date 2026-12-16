@@ -42,6 +42,13 @@ interface Status {
     catalog_items: number;
     /** Can shoppers reach the number? false = not registered yet; null = couldn't tell */
     live?: boolean | null;
+    /** Meta's checks that can hold back replies */
+    health?: { account_review_status?: string; name_status?: string } | null;
+    /** Why the bot's latest reply didn't reach the customer, if it didn't */
+    reply_error?: string | null;
+    delivery_error_at?: string | null;
+    /** Shared with the WhatsApp Business app on the vendor's phone (coexistence) */
+    businessApp?: boolean;
   } | null;
   stats: { chats: number; carts: number; orders: number } | null;
 }
@@ -96,6 +103,7 @@ export default function WhatsAppChannel() {
     wabaId?: string;
     phoneNumberId?: string;
     businessId?: string;
+    businessApp?: boolean;
   }>({});
 
   const load = useCallback(async () => {
@@ -156,6 +164,8 @@ export default function WhatsAppChannel() {
             wabaId: d.data.waba_id,
             phoneNumberId: d.data.phone_number_id,
             businessId: d.data.business_id,
+            // Connected from the WhatsApp Business app (coexistence)
+            businessApp: d.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
           };
         } else if (d.event === "ERROR") {
           toast.error(friendlySignupError(d.data?.error_message), { duration: 12000 });
@@ -248,7 +258,7 @@ export default function WhatsAppChannel() {
       // Meta's FINISH message can land just after the login callback
       for (let i = 0; code && !signup.current.phoneNumberId && i < 10; i++)
         await new Promise((r) => setTimeout(r, 150));
-      const { wabaId, phoneNumberId, businessId } = signup.current;
+      const { wabaId, phoneNumberId, businessId, businessApp } = signup.current;
       if (!code) {
         setBusy(null);
         return toast.error(
@@ -266,6 +276,7 @@ export default function WhatsAppChannel() {
           ...(wabaId ? { wabaId } : {}),
           ...(phoneNumberId ? { phoneNumberId } : {}),
           ...(businessId ? { businessId } : {}),
+          ...(businessApp ? { businessApp: true } : {}),
         },
         "connect",
       );
@@ -437,15 +448,16 @@ export default function WhatsAppChannel() {
     : null;
   const paused = c.status === "paused";
   const notLive = c.live === false;
+  const cut = c.status === "error";
 
   return (
     <div className={card}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         {title}
         <span
-          className={`rounded-full px-2.5 py-1 text-xs font-bold ${notLive ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300" : paused ? "bg-surface-100 text-surface-600 dark:bg-surface-800 dark:text-surface-300" : "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"}`}
+          className={`rounded-full px-2.5 py-1 text-xs font-bold ${cut ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" : notLive ? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300" : paused ? "bg-surface-100 text-surface-600 dark:bg-surface-800 dark:text-surface-300" : "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"}`}
         >
-          {notLive ? "Not live yet" : paused ? "Paused" : "Live"}
+          {cut ? "Disconnected" : notLive ? "Not live yet" : paused ? "Paused" : "Live"}
         </span>
       </div>
 
@@ -456,6 +468,13 @@ export default function WhatsAppChannel() {
         <p className="text-sm text-surface-500">
           {c.display_phone ?? "Number connected"}
         </p>
+        {c.businessApp && (
+          <p className="mt-1 text-xs text-surface-500">
+            Also on the WhatsApp Business app on your phone. When you reply to a
+            customer from your phone, Duka&apos;s bot stays quiet in that chat
+            for 12 hours so you don&apos;t talk over each other.
+          </p>
+        )}
         {c.token_source === "env_test" && (
           <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
             Meta test number: only phone numbers added in the Meta app can
@@ -501,6 +520,24 @@ export default function WhatsAppChannel() {
             Finish setup
           </button>
         </div>
+      )}
+
+      {c.health?.account_review_status === "PENDING" && !cut && (
+        <p className="mt-3 flex gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          Meta is still reviewing this WhatsApp Business account. Replies may not
+          reach customers until the review is done, usually within a day. You can
+          check it in WhatsApp Manager.
+        </p>
+      )}
+
+      {c.reply_error && !cut && (
+        <p className="mt-3 flex gap-2 rounded-xl bg-red-50 p-3 text-xs text-red-800 dark:bg-red-950/30 dark:text-red-300">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>
+            <strong>Customers aren&apos;t getting replies.</strong> {c.reply_error}
+          </span>
+        </p>
       )}
 
       {c.last_error && (

@@ -34,6 +34,8 @@ export interface BotState {
   await?: "search" | "message" | null;
   /** The last product page shown, so "more" opens the next one */
   last?: { cat: string | null; page: number } | null;
+  /** The vendor replied from the WhatsApp Business app: the bot stays quiet until then (ISO time) */
+  humanUntil?: string | null;
 }
 
 export type Inbound =

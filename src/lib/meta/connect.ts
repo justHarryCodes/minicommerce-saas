@@ -138,8 +138,13 @@ export function isLive(n: NumberState | null): boolean | null {
  * Business-app signup also lets vendors pick a fresh number, which still
  * needs registering. Only when Meta can't be asked does the flow decide.
  */
-export async function ensureRegistered(phoneNumberId: string, token: string, pin?: string): Promise<{ ok: true } | { ok: false; error: string; code?: number }> {
-  const live = isLive(await numberState(phoneNumberId, token));
+export async function ensureRegistered(
+  phoneNumberId: string,
+  token: string,
+  pin?: string,
+  known?: NumberState | null,
+): Promise<{ ok: true } | { ok: false; error: string; code?: number }> {
+  const live = isLive(known !== undefined ? known : await numberState(phoneNumberId, token));
   if (live === true || (live === null && isBusinessAppOnboarding())) return { ok: true };
   // The PIN becomes the number's two-step verification PIN. A number that already
   // has one must be registered with that same PIN (the vendor's).
@@ -166,6 +171,21 @@ export function registerError(code: number | undefined, raw: string): string {
   }
 }
 
+/**
+ * A number shared with the WhatsApp Business app (coexistence): copy its
+ * contacts, then its chat history, to Duka. Meta allows each once, within 24
+ * hours of onboarding; after that the vendor has to connect again.
+ * The data arrives as smb_app_state_sync / history webhooks.
+ */
+export async function syncBusinessApp(phoneNumberId: string, token: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  for (const syncType of ["smb_app_state_sync", "history"]) {
+    const r = await graph<{ request_id?: string }>(`${phoneNumberId}/smb_app_data`, { token, body: { messaging_product: "whatsapp", sync_type: syncType } });
+    if (!r.ok) return { ok: false, error: `Couldn't copy your WhatsApp Business app ${syncType === "history" ? "chats" : "contacts"} to Duka (${r.error}).` };
+    console.info(`[whatsapp] ${syncType} sync requested`, r.data.request_id ?? "");
+  }
+  return { ok: true };
+}
+
 /** Point the WhatsApp account's webhooks (shoppers' messages) at Duka. */
 export async function subscribeApp(wabaId: string, token: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const sub = await graph(`${wabaId}/subscribed_apps`, { token, method: "POST" });
@@ -177,7 +197,7 @@ export function numberOnPhoneError(): string {
   const moveOnly =
     "delete the WhatsApp account for this number in the app on your phone (back up your chats first: Settings -> Account -> Delete my account), wait 3 minutes, then tap Finish setup.";
   return isBusinessAppOnboarding()
-    ? "This number is still active in WhatsApp on your phone, and it wasn't linked through the WhatsApp Business app. To keep using the app: update WhatsApp Business, tap Disconnect here, then Connect WhatsApp, choose to connect your existing WhatsApp Business app, and confirm on your phone when the app asks. To use the number only through Duka instead, " +
+    ? "This number is still on WhatsApp on your phone, and it wasn't linked through the WhatsApp Business app, so Meta can't move it to Duka. You can keep using your phone: make sure the number is on the WhatsApp Business app (not personal WhatsApp) and the app is up to date, tap Disconnect here, then Connect WhatsApp and choose to connect your existing WhatsApp Business app. On your phone, tap Connect on the message from Facebook and confirm. Or, to use the number only through Duka, " +
         moveOnly
     : "This number is still active in WhatsApp on your phone, so Meta can't move it to Duka. To use it with Duka, " + moveOnly;
 }
@@ -186,14 +206,18 @@ export function numberOnPhoneError(): string {
 export async function onboard(
   storeId: string,
   token: string,
-  ids: { wabaId: string; phoneNumberId: string; businessId?: string | null },
-): Promise<{ ok: true; warning: string | null } | { ok: false; error: string }> {
+  ids: { wabaId: string; phoneNumberId: string; businessId?: string | null; businessApp?: boolean },
+): Promise<{ ok: true; warning: string | null; businessApp: boolean } | { ok: false; error: string }> {
   // A step Meta refuses is kept as the connection's error, with "Retry setup"
   // in the dashboard, rather than losing the whole connection
   const sub = await subscribeApp(ids.wabaId, token);
-  const reg = await ensureRegistered(ids.phoneNumberId, token);
+  const state = await numberState(ids.phoneNumberId, token);
+  // Shared with the WhatsApp Business app: already registered, never register again
+  const businessApp = state?.is_on_biz_app === true || (!!ids.businessApp && state?.is_on_biz_app !== false);
+  const reg = businessApp ? ({ ok: true } as const) : await ensureRegistered(ids.phoneNumberId, token, undefined, state);
+  const sync = businessApp ? await syncBusinessApp(ids.phoneNumberId, token) : ({ ok: true } as const);
   const d = await phoneDetails(ids.phoneNumberId, token);
-  const warning = [sub.ok ? null : sub.error, reg.ok ? null : reg.error].filter(Boolean).join(" ") || null;
+  const warning = [sub.ok ? null : sub.error, reg.ok ? null : reg.error, sync.ok ? null : sync.error].filter(Boolean).join(" ") || null;
   if (warning) console.error("[whatsapp] connected with a problem:", warning);
   try {
     await saveConnection(storeId, {
@@ -210,7 +234,7 @@ export async function onboard(
     console.error("[whatsapp] saving the connection failed:", e);
     return { ok: false, error: "Meta connected your number, but Duka couldn't save it. Please try again in a minute." };
   }
-  return { ok: true, warning };
+  return { ok: true, warning, businessApp };
 }
 
 /* ── "state" for the hosted link: which store, signed, valid 2 hours ── */

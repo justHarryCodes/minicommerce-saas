@@ -14,6 +14,7 @@ function withState(url: string, state: string): string {
 }
 import { ensureRegistered, exchangeAndFind, isLive, numberState, onboard, phoneDetails, saveConnection, signupState, subscribeApp } from "@/lib/meta/connect";
 import { decryptToken } from "@/lib/meta/crypto";
+import { graph } from "@/lib/meta/graph";
 import { ensureSocialTables } from "@/lib/meta/db";
 
 export const dynamic = "force-dynamic";
@@ -68,22 +69,32 @@ export async function GET() {
     queryOne<{
       display_name: string | null; display_phone: string | null; status: string; token_source: string; connected_at: string; last_error: string | null;
       catalog_id: string | null; catalog_synced_at: string | null; catalog_error: string | null; catalog_items: number;
+      delivery_error: string | null; delivery_error_at: string | null;
     }>(
       `SELECT display_name, display_phone, status, token_source, connected_at, last_error, catalog_id, catalog_synced_at, catalog_error,
+              delivery_error, delivery_error_at,
+              -- A reply Meta refused, logged with the message (also covers replies sent before delivery_error existed)
+              COALESCE(delivery_error, (SELECT 'Meta refused the reply: ' || (m.body->>'error') FROM social_messages m JOIN social_conversations v ON v.id = m.conversation_id
+                  WHERE v.store_id = c.store_id AND v.channel = 'whatsapp' AND m.direction = 'out' AND m.body ? 'error' AND m.created_at > NOW() - INTERVAL '3 days'
+                    AND NOT EXISTS (SELECT 1 FROM social_messages ok JOIN social_conversations w ON w.id = ok.conversation_id
+                      WHERE w.store_id = c.store_id AND ok.direction = 'out' AND NOT (ok.body ? 'error') AND ok.external_id IS NOT NULL AND ok.created_at > m.created_at)
+                  ORDER BY m.created_at DESC LIMIT 1)) AS reply_error,
               (SELECT COUNT(*)::int FROM social_catalog_items i WHERE i.store_id = c.store_id AND i.product_id IS NOT NULL) AS catalog_items
          FROM social_connections c WHERE store_id = $1 AND channel = 'whatsapp'`,
       [o.store.id],
     ),
-    queryOne<{ chats: number; carts: number; orders: number }>(
+    queryOne<{ chats: number; carts: number; orders: number; received: number; replies: number }>(
       `SELECT (SELECT COUNT(*)::int FROM social_conversations WHERE store_id = $1 AND channel = 'whatsapp') AS chats,
+              (SELECT COUNT(*)::int FROM social_messages m JOIN social_conversations v ON v.id = m.conversation_id WHERE v.store_id = $1 AND m.direction = 'in') AS received,
+              (SELECT COUNT(*)::int FROM social_messages m JOIN social_conversations v ON v.id = m.conversation_id WHERE v.store_id = $1 AND m.direction = 'out' AND m.external_id IS NOT NULL) AS replies,
               (SELECT COUNT(*)::int FROM social_cart_links WHERE store_id = $1) AS carts,
               (SELECT COUNT(*)::int FROM social_cart_links WHERE store_id = $1 AND order_id IS NOT NULL) AS orders`,
       [o.store.id],
     ),
   ]);
   // Ask Meta whether shoppers can actually reach the number (null = couldn't tell)
-  const live = connection?.token_source === "oauth" ? await liveCheck(o.store.id) : null;
-  return NextResponse.json({ ...base, connection: connection ? { ...connection, live } : null, stats, storeUrl: storeCanonicalBase(o.store as never) });
+  const check = connection?.token_source === "oauth" ? await liveCheck(o.store.id) : null;
+  return NextResponse.json({ ...base, connection: connection ? { ...connection, live: check?.live ?? null, businessApp: check?.businessApp ?? false, health: check?.health ?? null } : null, stats, storeUrl: storeCanonicalBase(o.store as never) });
 }
 
 async function ownToken(storeId: string) {
@@ -95,14 +106,31 @@ async function ownToken(storeId: string) {
   return row && token ? { phoneNumberId: row.external_id, wabaId: row.account_id, token } : null;
 }
 
-async function liveCheck(storeId: string): Promise<boolean | null> {
+async function liveCheck(storeId: string) {
   const t = await ownToken(storeId);
-  return t ? isLive(await numberState(t.phoneNumberId, t.token)) : null;
+  if (!t) return null;
+  const state = await numberState(t.phoneNumberId, t.token);
+  return { live: isLive(state), businessApp: state?.is_on_biz_app === true, health: await numberHealth(t.phoneNumberId, t.wabaId, t.token) };
+}
+
+/** What Meta says can block replies: display name review, account review, quality. Owner only. */
+async function numberHealth(phoneNumberId: string, wabaId: string | null, token: string) {
+  const [num, waba] = await Promise.all([
+    graph<{ name_status?: string; quality_rating?: string; account_mode?: string; code_verification_status?: string; messaging_limit_tier?: string }>(phoneNumberId, {
+      token,
+      query: { fields: "name_status,quality_rating,account_mode,code_verification_status,messaging_limit_tier" },
+    }),
+    wabaId ? graph<{ account_review_status?: string; business_verification_status?: string }>(wabaId, { token, query: { fields: "account_review_status,business_verification_status" } }) : null,
+  ]);
+  return {
+    ...(num.ok ? num.data : { numberError: num.error }),
+    ...(waba ? (waba.ok ? waba.data : { accountError: waba.error }) : {}),
+  };
 }
 
 const PostSchema = z.discriminatedUnion("action", [
   // The popup usually reports the account + number; when it doesn't, they're found from the token
-  z.object({ action: z.literal("embedded_signup"), code: z.string().min(10).max(2000), wabaId: z.string().regex(/^\d{5,30}$/).optional(), phoneNumberId: z.string().regex(/^\d{5,30}$/).optional(), businessId: z.string().regex(/^\d{5,30}$/).optional() }),
+  z.object({ action: z.literal("embedded_signup"), code: z.string().min(10).max(2000), wabaId: z.string().regex(/^\d{5,30}$/).optional(), phoneNumberId: z.string().regex(/^\d{5,30}$/).optional(), businessId: z.string().regex(/^\d{5,30}$/).optional(), businessApp: z.boolean().optional() }),
   z.object({ action: z.literal("test_number") }),
   z.object({ action: z.literal("register"), pin: z.string().regex(/^\d{6}$/).optional() }),
 ]);
@@ -138,11 +166,11 @@ export async function POST(req: NextRequest) {
   }
 
   if (!embeddedSignupReady()) return unavailable();
-  const { code, wabaId, phoneNumberId, businessId } = parsed.data;
+  const { code, wabaId, phoneNumberId, businessId, businessApp } = parsed.data;
   // The popup's code -> a business token -> the account + number, then link + register + save
   const found = await exchangeAndFind(code, { wabaId, phoneNumberId, businessId });
   if (!found.ok) return NextResponse.json({ error: found.error }, { status: 502 });
-  const done = await onboard(o.store.id, found.token, found);
+  const done = await onboard(o.store.id, found.token, { ...found, businessApp });
   if (!done.ok) return NextResponse.json({ error: done.error }, { status: 502 });
   firstSync(o.store.id);
   return NextResponse.json({ ok: true, warning: done.warning });

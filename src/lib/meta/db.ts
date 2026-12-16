@@ -14,6 +14,8 @@ const STATEMENTS = [
   "ALTER TABLE social_connections ADD COLUMN IF NOT EXISTS business_id TEXT",
   "ALTER TABLE social_connections ADD COLUMN IF NOT EXISTS catalog_synced_at TIMESTAMPTZ",
   "ALTER TABLE social_connections ADD COLUMN IF NOT EXISTS catalog_error TEXT",
+  "ALTER TABLE social_connections ADD COLUMN IF NOT EXISTS delivery_error TEXT",
+  "ALTER TABLE social_connections ADD COLUMN IF NOT EXISTS delivery_error_at TIMESTAMPTZ",
   "CREATE TABLE IF NOT EXISTS social_catalog_items (\n  store_id     UUID NOT NULL REFERENCES stores(id) ON DELETE CASCADE,\n  retailer_id  TEXT NOT NULL,\n  product_id   UUID REFERENCES products(id) ON DELETE SET NULL,\n  variant_id   UUID,\n  meta_item_id TEXT,\n  local_hash   TEXT,\n  remote_hash  TEXT,\n  synced_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),\n  PRIMARY KEY (store_id, retailer_id)\n)",
   "CREATE INDEX IF NOT EXISTS social_catalog_items_product ON social_catalog_items (product_id)"
 ];
