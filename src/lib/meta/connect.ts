@@ -41,22 +41,71 @@ export async function exchangeCode(code: string, redirectUri?: string) {
   });
 }
 
+export type SignupIds = { wabaId?: string | null; phoneNumberId?: string | null; businessId?: string | null };
+export type FoundAccount = { ok: true; wabaId: string; phoneNumberId: string; businessId: string | null } | { ok: false; error: string };
+
+export const NO_ACCOUNT_SHARED =
+  "Meta didn't share a WhatsApp Business account with Duka. Tap Connect WhatsApp again and, when Facebook asks which accounts Duka can use, tick your WhatsApp Business account.";
+export const NO_NUMBER_YET =
+  "Your WhatsApp Business account is set up, but it has no phone number yet. Tap Connect WhatsApp again and add your number on the phone number step (Meta sends it a code), or add it in WhatsApp Manager -> Phone numbers, then connect again.";
+
 /**
- * The hosted flow doesn't hand us the account / number IDs, so find them
- * from what the token was granted: the WhatsApp account(s), then its numbers.
+ * Which WhatsApp account and number to connect. Starts from what Meta's popup
+ * reported (it may report the account but no number, e.g. a freshly created
+ * account), then fills the gaps from what the token was granted: the
+ * WhatsApp accounts, and the businesses that own them. The hosted flow
+ * reports nothing, so it relies on the token alone.
  */
-export async function discoverAccount(token: string): Promise<{ wabaId: string; phoneNumberId: string } | null> {
+const metaId = (v: string | null | undefined) => (v && /^\d{5,30}$/.test(v) ? v : null);
+
+export async function findAccount(token: string, given: SignupIds = {}): Promise<FoundAccount> {
+  // Only Meta's numeric IDs: they go into Graph paths
+  const hint = { wabaId: metaId(given.wabaId), phoneNumberId: metaId(given.phoneNumberId), businessId: metaId(given.businessId) };
+  const businessId = hint.businessId;
+  if (hint.wabaId && hint.phoneNumberId) return { ok: true, wabaId: hint.wabaId, phoneNumberId: hint.phoneNumberId, businessId };
+
   const appToken = `${metaAppId()}|${metaAppSecret()}`;
   const dbg = await graph<{ data?: { granular_scopes?: { scope: string; target_ids?: string[] }[] } }>("debug_token", { query: { input_token: token, access_token: appToken } });
-  const wabas = dbg.ok
-    ? [...new Set((dbg.data.data?.granular_scopes ?? []).filter((g) => g.scope.startsWith("whatsapp_business")).flatMap((g) => g.target_ids ?? []))]
-    : [];
-  for (const wabaId of wabas) {
-    const nums = await graph<{ data?: { id: string }[] }>(`${wabaId}/phone_numbers`, { token, query: { fields: "id" } });
-    const phoneNumberId = nums.ok ? nums.data.data?.[0]?.id : undefined;
-    if (phoneNumberId) return { wabaId, phoneNumberId };
+  const scopes = dbg.ok ? dbg.data.data?.granular_scopes ?? [] : [];
+  const targets = (pred: (scope: string) => boolean) => scopes.filter((g) => pred(g.scope)).flatMap((g) => g.target_ids ?? []);
+
+  const wabas = [hint.wabaId, ...targets((sc) => sc.startsWith("whatsapp_business"))].filter((x): x is string => !!x);
+  // Access to "all accounts" comes without target IDs: ask the business(es) instead
+  const businesses = [...new Set([businessId, ...targets((sc) => sc === "business_management")].filter((x): x is string => !!x))];
+  for (const biz of businesses) {
+    for (const edge of ["owned_whatsapp_business_accounts", "client_whatsapp_business_accounts"]) {
+      const r = await graph<{ data?: { id: string }[] }>(`${biz}/${edge}`, { token, query: { fields: "id" } });
+      if (r.ok) wabas.push(...(r.data.data ?? []).map((w) => w.id));
+    }
   }
-  return null;
+
+  let numbersError: string | null = null;
+  for (const wabaId of [...new Set(wabas)]) {
+    const nums = await graph<{ data?: { id: string }[] }>(`${wabaId}/phone_numbers`, { token, query: { fields: "id" } });
+    if (!nums.ok) {
+      numbersError ??= nums.error;
+      continue;
+    }
+    const ids = (nums.data.data ?? []).map((n) => n.id);
+    const phoneNumberId = hint.phoneNumberId && ids.includes(hint.phoneNumberId) ? hint.phoneNumberId : ids[0];
+    if (phoneNumberId) return { ok: true, wabaId, phoneNumberId, businessId };
+  }
+  if (!wabas.length) return { ok: false, error: NO_ACCOUNT_SHARED };
+  if (numbersError) return { ok: false, error: `Couldn't read your WhatsApp numbers from Meta: ${numbersError}` };
+  return { ok: false, error: NO_NUMBER_YET };
+}
+
+/** Code -> token -> account and number, with an error for whichever step failed. */
+export async function exchangeAndFind(code: string, hint: SignupIds, redirectUri?: string): Promise<(FoundAccount & { ok: true; token: string }) | { ok: false; error: string }> {
+  const tok = await exchangeCode(code, redirectUri);
+  if (!tok.ok || !tok.data.access_token) {
+    const why = tok.ok ? "no token came back" : tok.error;
+    console.error("[whatsapp] code exchange failed:", why);
+    return { ok: false, error: `Meta didn't accept the signup (${why}). Tap Connect WhatsApp and go through the steps again.` };
+  }
+  const found = await findAccount(tok.data.access_token, hint);
+  if (!found.ok) console.error("[whatsapp] account lookup failed:", found.error);
+  return found.ok ? { ...found, token: tok.data.access_token } : found;
 }
 
 export interface NumberState {
@@ -100,6 +149,8 @@ export async function ensureRegistered(phoneNumberId: string, token: string, pin
 
 /** Meta's registration errors, in words a vendor can act on. */
 export function registerError(code: number | undefined, raw: string): string {
+  // Still active in WhatsApp / the WhatsApp Business app on a phone (Meta sends #100 with this wording)
+  if (/registered to an existing whatsapp account/i.test(raw)) return numberOnPhoneError();
   switch (code) {
     case 133005:
       return "This number has a two-step verification PIN. Enter that 6-digit PIN and try again, or turn the PIN off in WhatsApp Manager (Phone numbers -> your number -> Two-step verification).";
@@ -115,23 +166,51 @@ export function registerError(code: number | undefined, raw: string): string {
   }
 }
 
+/** Point the WhatsApp account's webhooks (shoppers' messages) at Duka. */
+export async function subscribeApp(wabaId: string, token: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const sub = await graph(`${wabaId}/subscribed_apps`, { token, method: "POST" });
+  return sub.ok ? { ok: true } : { ok: false, error: `Couldn't link your WhatsApp account to Duka, so shoppers' messages won't reach your store yet (${sub.error}).` };
+}
+
+/** The number is still on a phone's WhatsApp app, so Meta won't register it for Duka. */
+export function numberOnPhoneError(): string {
+  const moveOnly =
+    "delete the WhatsApp account for this number in the app on your phone (back up your chats first: Settings -> Account -> Delete my account), wait 3 minutes, then tap Finish setup.";
+  return isBusinessAppOnboarding()
+    ? "This number is still active in WhatsApp on your phone, and it wasn't linked through the WhatsApp Business app. To keep using the app: update WhatsApp Business, tap Disconnect here, then Connect WhatsApp, choose to connect your existing WhatsApp Business app, and confirm on your phone when the app asks. To use the number only through Duka instead, " +
+        moveOnly
+    : "This number is still active in WhatsApp on your phone, so Meta can't move it to Duka. To use it with Duka, " + moveOnly;
+}
+
 /** Link the account to our webhook, register the number, save it encrypted. */
-export async function onboard(storeId: string, token: string, ids: { wabaId: string; phoneNumberId: string; businessId?: string | null }): Promise<{ ok: true } | { ok: false; error: string }> {
-  const sub = await graph(`${ids.wabaId}/subscribed_apps`, { token, method: "POST" });
-  if (!sub.ok) return { ok: false, error: `Couldn't link your WhatsApp account: ${sub.error}` };
+export async function onboard(
+  storeId: string,
+  token: string,
+  ids: { wabaId: string; phoneNumberId: string; businessId?: string | null },
+): Promise<{ ok: true; warning: string | null } | { ok: false; error: string }> {
+  // A step Meta refuses is kept as the connection's error, with "Retry setup"
+  // in the dashboard, rather than losing the whole connection
+  const sub = await subscribeApp(ids.wabaId, token);
   const reg = await ensureRegistered(ids.phoneNumberId, token);
   const d = await phoneDetails(ids.phoneNumberId, token);
-  await saveConnection(storeId, {
-    phoneNumberId: ids.phoneNumberId,
-    wabaId: ids.wabaId,
-    businessId: ids.businessId ?? null,
-    tokenEnc: encryptToken(token),
-    source: "oauth",
-    name: d.verified_name,
-    phone: d.display_phone_number,
-    lastError: reg.ok ? null : reg.error,
-  });
-  return { ok: true };
+  const warning = [sub.ok ? null : sub.error, reg.ok ? null : reg.error].filter(Boolean).join(" ") || null;
+  if (warning) console.error("[whatsapp] connected with a problem:", warning);
+  try {
+    await saveConnection(storeId, {
+      phoneNumberId: ids.phoneNumberId,
+      wabaId: ids.wabaId,
+      businessId: ids.businessId ?? null,
+      tokenEnc: encryptToken(token),
+      source: "oauth",
+      name: d.verified_name,
+      phone: d.display_phone_number,
+      lastError: warning,
+    });
+  } catch (e) {
+    console.error("[whatsapp] saving the connection failed:", e);
+    return { ok: false, error: "Meta connected your number, but Duka couldn't save it. Please try again in a minute." };
+  }
+  return { ok: true, warning };
 }
 
 /* ── "state" for the hosted link: which store, signed, valid 2 hours ── */

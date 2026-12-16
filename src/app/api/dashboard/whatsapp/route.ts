@@ -12,7 +12,7 @@ function withState(url: string, state: string): string {
   u.searchParams.set("state", state);
   return u.toString();
 }
-import { discoverAccount, ensureRegistered, exchangeCode, isLive, numberState, onboard, phoneDetails, saveConnection, signupState } from "@/lib/meta/connect";
+import { ensureRegistered, exchangeAndFind, isLive, numberState, onboard, phoneDetails, saveConnection, signupState, subscribeApp } from "@/lib/meta/connect";
 import { decryptToken } from "@/lib/meta/crypto";
 import { ensureSocialTables } from "@/lib/meta/db";
 
@@ -22,7 +22,8 @@ export const dynamic = "force-dynamic";
 //   GET     status (what this deployment supports, the store's connection, stats)
 //   POST    { action: "embedded_signup", code, wabaId, phoneNumberId }  vendor's own number
 //           { action: "test_number" }   Meta's test number (Duka admins only, for trying it out)
-//           { action: "register", pin? } finish registering a connected number that isn't live yet
+//           { action: "register", pin? } retry setup: link the account to Duka again and
+//                                        register the number if it isn't live yet
 //   PATCH   { status: "active" | "paused" }
 //   DELETE  disconnect
 
@@ -86,12 +87,12 @@ export async function GET() {
 }
 
 async function ownToken(storeId: string) {
-  const row = await queryOne<{ external_id: string; token_enc: string | null }>(
-    `SELECT external_id, token_enc FROM social_connections WHERE store_id = $1 AND channel = 'whatsapp' AND token_source = 'oauth'`,
+  const row = await queryOne<{ external_id: string; account_id: string | null; token_enc: string | null }>(
+    `SELECT external_id, account_id, token_enc FROM social_connections WHERE store_id = $1 AND channel = 'whatsapp' AND token_source = 'oauth'`,
     [storeId],
   );
   const token = row?.token_enc ? decryptToken(row.token_enc) : null;
-  return row && token ? { phoneNumberId: row.external_id, token } : null;
+  return row && token ? { phoneNumberId: row.external_id, wabaId: row.account_id, token } : null;
 }
 
 async function liveCheck(storeId: string): Promise<boolean | null> {
@@ -128,24 +129,23 @@ export async function POST(req: NextRequest) {
   if (parsed.data.action === "register") {
     const t = await ownToken(o.store.id);
     if (!t) return NextResponse.json({ error: "Connect your WhatsApp number first" }, { status: 404 });
+    const sub = t.wabaId ? await subscribeApp(t.wabaId, t.token) : ({ ok: true } as const);
     const reg = await ensureRegistered(t.phoneNumberId, t.token, parsed.data.pin);
-    await query(`UPDATE social_connections SET last_error = $2, updated_at = NOW() WHERE store_id = $1 AND channel = 'whatsapp'`, [o.store.id, reg.ok ? null : reg.error]);
-    if (!reg.ok) return NextResponse.json({ error: reg.error, code: reg.code }, { status: 502 });
+    const error = [sub.ok ? null : sub.error, reg.ok ? null : reg.error].filter(Boolean).join(" ") || null;
+    await query(`UPDATE social_connections SET last_error = $2, updated_at = NOW() WHERE store_id = $1 AND channel = 'whatsapp'`, [o.store.id, error]);
+    if (error) return NextResponse.json({ error, code: reg.ok ? undefined : reg.code }, { status: 502 });
     return NextResponse.json({ ok: true, live: isLive(await numberState(t.phoneNumberId, t.token)) });
   }
 
   if (!embeddedSignupReady()) return unavailable();
   const { code, wabaId, phoneNumberId, businessId } = parsed.data;
-  // The popup's code -> a business token, then link + register + save
-  const tok = await exchangeCode(code);
-  if (!tok.ok || !tok.data.access_token) return NextResponse.json({ error: tok.ok ? "Meta didn't return a token" : tok.error }, { status: 502 });
-  const token = tok.data.access_token;
-  const ids = wabaId && phoneNumberId ? { wabaId, phoneNumberId } : await discoverAccount(token);
-  if (!ids) return NextResponse.json({ error: "No WhatsApp number was shared. Run the signup again and pick a phone number." }, { status: 422 });
-  const done = await onboard(o.store.id, token, { ...ids, businessId });
+  // The popup's code -> a business token -> the account + number, then link + register + save
+  const found = await exchangeAndFind(code, { wabaId, phoneNumberId, businessId });
+  if (!found.ok) return NextResponse.json({ error: found.error }, { status: 502 });
+  const done = await onboard(o.store.id, found.token, found);
   if (!done.ok) return NextResponse.json({ error: done.error }, { status: 502 });
   firstSync(o.store.id);
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, warning: done.warning });
 }
 
 export async function PATCH(req: NextRequest) {

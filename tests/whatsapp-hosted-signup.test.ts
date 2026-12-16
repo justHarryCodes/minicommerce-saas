@@ -89,4 +89,22 @@ describe("callback", () => {
     expect(String(insert[1]?.[5])).toMatch(/^v1\./); // token stored encrypted
     expect(JSON.stringify(insert[1])).not.toContain("BIZ-TOKEN");
   });
+
+  it("exchanges the code with the redirect URI inside Meta's link when it names one", async () => {
+    process.env.META_ES_HOSTED_URL += `&redirect_uri=${encodeURIComponent("https://www.dukanigeria.com/api/meta/es-callback")}`;
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: unknown) => {
+        calls.push(String(url));
+        if (String(url).includes("/oauth/access_token")) return new Response(JSON.stringify({ error: { message: "Invalid code", code: 100 } }), { status: 400 });
+        return new Response("{}");
+      }),
+    );
+    const r = where(await call(`code=abc&state=${encodeURIComponent(signupState(STORE))}`));
+    const exchange = new URL(calls.find((c) => c.includes("oauth/access_token"))!);
+    expect(exchange.searchParams.get("redirect_uri")).toBe("https://www.dukanigeria.com/api/meta/es-callback");
+    expect(r.searchParams.get("whatsapp")).toBe("error");
+    expect(r.searchParams.get("message")).toMatch(/didn't accept the signup/);
+  });
 });

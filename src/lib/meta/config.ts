@@ -97,6 +97,16 @@ export function isBusinessAppOnboarding(): boolean {
   return embeddedSignupFeatureType() === "whatsapp_business_app_onboarding";
 }
 /**
+ * The redirect URI inside the hosted signup link, if it carries one. The
+ * signup code must be exchanged with exactly the URI Meta redirected to, and
+ * this can differ from NEXT_PUBLIC_APP_URL (www vs bare domain, say).
+ */
+export function hostedRedirectUri(): string {
+  const u = hostedParam("redirect_uri");
+  return /^https:\/\/[^\s]+$/.test(u) ? u : "";
+}
+
+/**
  * Meta-hosted Embedded Signup link (App Dashboard -> WhatsApp -> Embedded
  * Signup -> "Generate link"), with redirect URI https://<site>/api/meta/es-callback.
  */

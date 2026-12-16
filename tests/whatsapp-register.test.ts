@@ -90,3 +90,21 @@ describe("registering with the vendor's PIN", () => {
     expect(!r.ok && r.error).toMatch(/two-step verification PIN/);
   });
 });
+
+describe("registerError: number still on a phone", () => {
+  const raw = "This number is registered to an existing WhatsApp account. To use this number, disconnect it from the existing account. (#100)";
+  it("explains both ways out when the Business-app signup is offered", async () => {
+    process.env.META_ES_FEATURE_TYPE = "whatsapp_business_app_onboarding";
+    const { registerError } = await import("@/lib/meta/connect");
+    const msg = registerError(100, raw);
+    expect(msg).toMatch(/connect your existing WhatsApp Business app/);
+    expect(msg).toMatch(/Delete my account/);
+  });
+  it("explains moving the number when only fresh numbers are supported", async () => {
+    delete process.env.META_ES_FEATURE_TYPE;
+    const { registerError } = await import("@/lib/meta/connect");
+    const msg = registerError(100, raw);
+    expect(msg).not.toMatch(/existing WhatsApp Business app/);
+    expect(msg).toMatch(/Finish setup/);
+  });
+});

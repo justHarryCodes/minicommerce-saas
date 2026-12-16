@@ -120,6 +120,10 @@ TILES = {
     'cat-food': lambda: src('6.jpg'), 'cat-phones': lambda: src('1.jpg').crop((0, 0, 736, 736)),
     'cat-laptops': lambda: src('9.jpg').crop((140, 0, 390, 330)), 'cat-home': lambda: src('2.jpg'),
     'cat-bags': lambda: src('31.jpg'), 'cat-watches': lambda: src('14.jpg').crop((0, 60, 679, 739)), 'cat-electronics': lambda: src('b.jpg'),
+    'cat-hair': lambda: src('39.jpg').crop((90, 0, 346, 256)),
+    'cat-art': lambda: src('38.jpg').crop((130, 20, 690, 580)),
+    'cat-beauty': lambda: src('40.jpg').crop((30, 30, 706, 706)),
+    'cat-other': lambda: src('41.jpg').crop((40, 40, 700, 700)),
 }
 
 def square(im, size=240):

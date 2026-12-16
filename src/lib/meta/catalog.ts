@@ -206,6 +206,13 @@ export function metaItemData(i: CatalogItem, brand: string): Record<string, unkn
 
 /* ───────────────────────────── Meta side ───────────────────────────── */
 
+/** Meta's catalog-creation error, in words the vendor can act on. */
+export function catalogCreateError(raw: string): string {
+  if (/missing permission|\(#(10|100|200)\).*permission|permission.*\(#(10|100|200)\)/i.test(raw))
+    return "Meta didn't give Duka permission to create a product catalog for your business, so your products aren't in WhatsApp's shop yet. This is set up on Duka's side: please message Duka support. (" + raw + ")";
+  return `Couldn't create a catalog: ${raw}`;
+}
+
 /** The store's catalog: the one already on its WhatsApp account, or a new one. */
 export async function ensureCatalog(conn: WaConnection & { business_id?: string | null }, storeName: string): Promise<{ ok: true; catalogId: string } | { ok: false; error: string }> {
   if (conn.catalog_id) return { ok: true, catalogId: conn.catalog_id };
@@ -224,7 +231,7 @@ export async function ensureCatalog(conn: WaConnection & { business_id?: string 
     }
     if (!businessId) return { ok: false, error: "Couldn't find the business that owns this WhatsApp account" };
     const created = await graph<{ id?: string }>(`${businessId}/owned_product_catalogs`, { token, body: { name: `${storeName} (Duka)`.slice(0, 100) } });
-    if (!created.ok || !created.data.id) return { ok: false, error: created.ok ? "Meta didn't create a catalog" : `Couldn't create a catalog: ${created.error}` };
+    if (!created.ok || !created.data.id) return { ok: false, error: created.ok ? "Meta didn't create a catalog" : catalogCreateError(created.error) };
     catalogId = created.data.id;
     const link = await graph(`${conn.account_id}/product_catalogs`, { token, body: { catalog_id: catalogId } });
     if (!link.ok) return { ok: false, error: `Couldn't link the catalog to WhatsApp: ${link.error}` };

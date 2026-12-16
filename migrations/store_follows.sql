@@ -7,3 +7,7 @@ CREATE TABLE IF NOT EXISTS store_follows (
   PRIMARY KEY (store_id, device_id)
 );
 CREATE INDEX IF NOT EXISTS idx_store_follows_device ON store_follows (device_id);
+
+-- Unfollow marks the row instead of deleting it, so follow/unfollow spam
+-- can't re-count as new followers (a re-follow keeps its first created_at).
+ALTER TABLE store_follows ADD COLUMN IF NOT EXISTS unfollowed_at TIMESTAMPTZ;

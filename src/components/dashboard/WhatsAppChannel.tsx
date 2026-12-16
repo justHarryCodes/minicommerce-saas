@@ -121,7 +121,9 @@ export default function WhatsAppChannel() {
     const sp = new URLSearchParams(window.location.search);
     const r = sp.get("whatsapp");
     if (!r) return;
-    if (r === "connected")
+    if (r === "connected" && sp.get("message"))
+      toast(`WhatsApp connected, but one step needs a retry: ${sp.get("message")}`, { icon: "⚠️", duration: 12000 });
+    else if (r === "connected")
       toast.success("WhatsApp connected 🎉 Send your number a 'Hi' to try it.");
     else
       toast.error(
@@ -166,7 +168,8 @@ export default function WhatsAppChannel() {
     return () => window.removeEventListener("message", onMsg);
   }, []);
 
-  async function call(method: string, body?: unknown, label = method) {
+  /** The API's reply on success (e.g. { ok, warning }), or null after showing the error. */
+  async function call(method: string, body?: unknown, label = method): Promise<Record<string, unknown> | null> {
     setBusy(label);
     try {
       const res = await fetch("/api/dashboard/whatsapp", {
@@ -175,12 +178,20 @@ export default function WhatsAppChannel() {
         body: body ? JSON.stringify(body) : undefined,
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? "Something went wrong");
+      if (!res.ok)
+        throw new Error(
+          data.error ??
+            (res.status >= 500
+              ? "Duka couldn't finish connecting WhatsApp. Please try again in a minute."
+              : "Something went wrong"),
+        );
       await load();
-      return true;
+      return data;
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Something went wrong");
-      return false;
+      // The server's messages are already written for the vendor, step by step
+      toast.error(e instanceof Error ? e.message : "Something went wrong", { duration: 12000 });
+      await load();
+      return null;
     } finally {
       setBusy(null);
     }
@@ -234,6 +245,9 @@ export default function WhatsAppChannel() {
           extras: { setup: {}, sessionInfoVersion: "3", ...(featureType ? { featureType } : {}) },
         }),
       );
+      // Meta's FINISH message can land just after the login callback
+      for (let i = 0; code && !signup.current.phoneNumberId && i < 10; i++)
+        await new Promise((r) => setTimeout(r, 150));
       const { wabaId, phoneNumberId, businessId } = signup.current;
       if (!code) {
         setBusy(null);
@@ -243,20 +257,21 @@ export default function WhatsAppChannel() {
             : "Connection wasn't finished. Try again and tap Finish on the last step.",
         );
       }
-      if (
-        await call(
-          "POST",
-          {
-            action: "embedded_signup",
-            code,
-            // Duka finds them from the token if Meta didn't report them
-            ...(wabaId ? { wabaId } : {}),
-            ...(phoneNumberId ? { phoneNumberId } : {}),
-            ...(businessId ? { businessId } : {}),
-          },
-          "connect",
-        )
-      )
+      const done = await call(
+        "POST",
+        {
+          action: "embedded_signup",
+          code,
+          // Duka finds them from the token if Meta didn't report them
+          ...(wabaId ? { wabaId } : {}),
+          ...(phoneNumberId ? { phoneNumberId } : {}),
+          ...(businessId ? { businessId } : {}),
+        },
+        "connect",
+      );
+      if (done?.warning)
+        toast(`WhatsApp connected, but one step needs a retry: ${done.warning}`, { icon: "⚠️", duration: 12000 });
+      else if (done)
         toast.success(
           "WhatsApp connected 🎉 Send your number a 'Hi' to try it.",
         );
@@ -489,10 +504,26 @@ export default function WhatsAppChannel() {
       )}
 
       {c.last_error && (
-        <p className="mt-3 flex gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
-          <AlertTriangle className="h-4 w-4 shrink-0" /> Meta said:{" "}
-          {c.last_error}
-        </p>
+        <div className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+          <p className="flex gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>{c.last_error}</span>
+          </p>
+          {!notLive && c.token_source === "oauth" && (
+            <button
+              type="button"
+              disabled={!!busy}
+              onClick={async () => {
+                if (await call("POST", { action: "register" }, "register"))
+                  toast.success("Done. Send your number a 'Hi' to check it.");
+              }}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 font-bold text-white disabled:opacity-60"
+            >
+              {busy === "register" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              Retry setup
+            </button>
+          )}
+        </div>
       )}
 
       {s.stats && (

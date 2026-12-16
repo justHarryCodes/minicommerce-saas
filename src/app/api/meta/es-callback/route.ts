@@ -2,8 +2,8 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { verifySession, getUserStore } from "@/lib/auth";
 import { whatsappAddonActive } from "@/lib/meta/addon";
 import { getAppUrl } from "@/lib/paystack";
-import { hostedSignupUrl, webhookReady } from "@/lib/meta/config";
-import { discoverAccount, exchangeCode, onboard, readSignupState } from "@/lib/meta/connect";
+import { hostedRedirectUri, hostedSignupUrl, webhookReady } from "@/lib/meta/config";
+import { exchangeAndFind, onboard, readSignupState } from "@/lib/meta/connect";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 const back = (status: string, message?: string) => {
   const u = new URL("/dashboard/whatsapp", getAppUrl());
   u.searchParams.set("whatsapp", status);
-  if (message) u.searchParams.set("message", message.slice(0, 200));
+  if (message) u.searchParams.set("message", message.slice(0, 500));
   return NextResponse.redirect(u, 303);
 };
 
@@ -37,18 +37,13 @@ export async function GET(req: NextRequest) {
   if (!storeId) return back("error", "Open the link from Dashboard -> Channels while signed in to Duka.");
   if (!(await whatsappAddonActive(storeId))) return back("error", "The WhatsApp shop add-on isn't active for your store.");
 
-  // The code must be exchanged with exactly the redirect URI Meta used
-  const redirectUri = `${getAppUrl()}/api/meta/es-callback`;
-  const tok = await exchangeCode(code, redirectUri);
-  if (!tok.ok || !tok.data.access_token) return back("error", tok.ok ? "Meta didn't return a token" : tok.error);
-  const token = tok.data.access_token;
+  // The code must be exchanged with exactly the redirect URI Meta used: the
+  // one in the hosted link if it names one, else this site's callback
+  const redirectUri = hostedRedirectUri() || `${getAppUrl()}/api/meta/es-callback`;
+  const found = await exchangeAndFind(code, { wabaId: sp.get("waba_id"), phoneNumberId: sp.get("phone_number_id"), businessId: sp.get("business_id") }, redirectUri);
+  if (!found.ok) return back("error", found.error);
 
-  const ids = sp.get("waba_id") && sp.get("phone_number_id")
-    ? { wabaId: sp.get("waba_id")!, phoneNumberId: sp.get("phone_number_id")! }
-    : await discoverAccount(token);
-  if (!ids) return back("error", "No WhatsApp number was shared. Run the signup again and pick a phone number.");
-
-  const done = await onboard(storeId, token, ids);
+  const done = await onboard(storeId, found.token, found);
   if (!done.ok) return back("error", done.error);
 
   const sid = storeId;
@@ -56,5 +51,5 @@ export async function GET(req: NextRequest) {
     const { syncStoreCatalog } = await import("@/lib/meta/catalog");
     await syncStoreCatalog(sid).catch((e) => console.error("[catalog] first sync failed:", e));
   });
-  return back("connected");
+  return done.warning ? back("connected", done.warning) : back("connected");
 }

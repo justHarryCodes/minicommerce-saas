@@ -7,7 +7,7 @@ vi.mock("@/lib/categories", () => ({ ensureUncategorized: vi.fn(async () => "cat
 vi.mock("@/lib/cloudinary-server", () => ({ default: { uploader: { upload: vi.fn(async () => ({ secure_url: "https://res.cloudinary.com/c/image/upload/v1/duka/imported.jpg" })) } } }));
 
 import { query, queryOne } from "@/lib/db";
-import { fingerprint, localPrint, metaItemData, parseMoney, remotePrint, resolveRetailerIds, syncStoreCatalog, type CatalogItem, type RemoteItem } from "@/lib/meta/catalog";
+import { catalogCreateError, fingerprint, localPrint, metaItemData, parseMoney, remotePrint, resolveRetailerIds, syncStoreCatalog, type CatalogItem, type RemoteItem } from "@/lib/meta/catalog";
 import { handleMessage } from "@/lib/meta/bot";
 import { waPayload } from "@/lib/meta/whatsapp";
 
@@ -196,5 +196,16 @@ describe("native WhatsApp shopping", () => {
     const list = await handleMessage(ctx, { kind: "reply", id: "all:1" });
     expect(list.replies[0]).toMatchObject({ kind: "product_list", catalogId: "CAT1", sections: [{ ids: [U(1), "SKU-2"] }] });
     expect(list.state.last).toEqual({ cat: null, page: 1 });
+  });
+});
+
+describe("catalogCreateError", () => {
+  it("explains a missing catalog permission and keeps Meta's text", () => {
+    const msg = catalogCreateError("(#100) Missing Permission");
+    expect(msg).toMatch(/didn't give Duka permission to create a product catalog/);
+    expect(msg).toContain("(#100) Missing Permission");
+  });
+  it("passes other errors through", () => {
+    expect(catalogCreateError("Timeout")).toBe("Couldn't create a catalog: Timeout");
   });
 });

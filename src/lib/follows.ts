@@ -13,7 +13,12 @@ const STATEMENTS = [
      PRIMARY KEY (store_id, device_id)
    )`,
   "CREATE INDEX IF NOT EXISTS idx_store_follows_device ON store_follows (device_id)",
+  // Unfollow keeps the row, so follow/unfollow spam can't re-count as "new followers"
+  "ALTER TABLE store_follows ADD COLUMN IF NOT EXISTS unfollowed_at TIMESTAMPTZ",
 ];
+
+/** Rows that count as following right now */
+const ACTIVE = "unfollowed_at IS NULL";
 
 let ready: Promise<void> | null = null;
 export function ensureFollows(): Promise<void> {
@@ -34,12 +39,16 @@ export async function setFollow(deviceId: string, slug: string, on: boolean): Pr
   const store = await queryOne<{ id: string }>("SELECT id FROM stores WHERE slug = $1 AND is_active = true", [slug]);
   if (!store) return null;
   if (on) {
-    const n = await queryOne<{ n: number }>("SELECT COUNT(*)::int AS n FROM store_follows WHERE device_id = $1", [deviceId]);
+    const n = await queryOne<{ n: number }>(`SELECT COUNT(*)::int AS n FROM store_follows WHERE device_id = $1 AND ${ACTIVE}`, [deviceId]);
     if ((n?.n ?? 0) < MAX_FOLLOWS) {
-      await query("INSERT INTO store_follows (store_id, device_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [store.id, deviceId]);
+      // A re-follow keeps its first created_at
+      await query(
+        "INSERT INTO store_follows (store_id, device_id) VALUES ($1, $2) ON CONFLICT (store_id, device_id) DO UPDATE SET unfollowed_at = NULL",
+        [store.id, deviceId],
+      );
     }
   } else {
-    await query("DELETE FROM store_follows WHERE store_id = $1 AND device_id = $2", [store.id, deviceId]);
+    await query(`UPDATE store_follows SET unfollowed_at = NOW() WHERE store_id = $1 AND device_id = $2 AND ${ACTIVE}`, [store.id, deviceId]);
   }
   return followerCount(store.id);
 }
@@ -49,15 +58,15 @@ export async function syncFollows(deviceId: string, slugs: string[]): Promise<vo
   await ensureFollows();
   const list = slugs.slice(0, MAX_FOLLOWS);
   await query(
-    `DELETE FROM store_follows f USING stores s
-      WHERE f.store_id = s.id AND f.device_id = $1 AND NOT (s.slug = ANY($2::text[]))`,
+    `UPDATE store_follows f SET unfollowed_at = NOW() FROM stores s
+      WHERE f.store_id = s.id AND f.device_id = $1 AND f.unfollowed_at IS NULL AND NOT (s.slug = ANY($2::text[]))`,
     [deviceId, list],
   );
   if (list.length) {
     await query(
       `INSERT INTO store_follows (store_id, device_id)
        SELECT id, $1 FROM stores WHERE slug = ANY($2::text[]) AND is_active = true
-       ON CONFLICT DO NOTHING`,
+       ON CONFLICT (store_id, device_id) DO UPDATE SET unfollowed_at = NULL`,
       [deviceId, list],
     );
   }
@@ -65,7 +74,7 @@ export async function syncFollows(deviceId: string, slugs: string[]): Promise<vo
 
 export async function followerCount(storeId: string): Promise<number> {
   try {
-    const r = await queryOne<{ n: number }>("SELECT COUNT(*)::int AS n FROM store_follows WHERE store_id = $1", [storeId]);
+    const r = await queryOne<{ n: number }>(`SELECT COUNT(*)::int AS n FROM store_follows WHERE store_id = $1 AND ${ACTIVE}`, [storeId]);
     return r?.n ?? 0;
   } catch (e) {
     if ((e as { code?: string })?.code === "42P01") return 0;
@@ -78,7 +87,7 @@ export async function followerStats(storeId: string, days: number): Promise<{ to
   try {
     const r = await queryOne<{ total: number; recent: number }>(
       `SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE created_at > NOW() - ($2::int || ' days')::interval)::int AS recent
-         FROM store_follows WHERE store_id = $1`,
+         FROM store_follows WHERE store_id = $1 AND ${ACTIVE}`,
       [storeId, days],
     );
     return { total: r?.total ?? 0, recent: r?.recent ?? 0 };
