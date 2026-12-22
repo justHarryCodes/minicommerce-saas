@@ -75,13 +75,25 @@ export async function fulfillSubscriptionPayment(
   // two of them could both extend the plan and pay the referral reward).
   // 'failed' is claimable too: an early return page once marked a payment
   // failed before Paystack finished, and the real success must still land.
+  // 'pending_transfer' is a bank transfer an admin is confirming; leaving it
+  // out meant the confirm never flipped the row (it stayed pending and its
+  // revenue was never counted) while the admin was told it succeeded.
   const claimed = await queryOne<{ id: string }>(
     `UPDATE subscription_payments SET payment_status = 'paid'
-     WHERE payment_reference = $1 AND type = $2 AND payment_status IN ('pending', 'failed')
+     WHERE payment_reference = $1 AND type = $2
+       AND payment_status IN ('pending', 'pending_transfer', 'failed')
      RETURNING id`,
     [reference, expectedType]
   )
-  if (!claimed) return { ok: false, error: 'already_paid' }
+  if (!claimed) {
+    // Lost a race to another fulfiller, or the row is in a state that can't
+    // be paid (e.g. 'rejected') — don't report the latter as already paid.
+    const latest = await queryOne<{ payment_status: string }>(
+      'SELECT payment_status FROM subscription_payments WHERE payment_reference = $1',
+      [reference]
+    )
+    return { ok: false, error: latest?.payment_status === 'paid' ? 'already_paid' : 'not_claimable' }
+  }
 
   const settings = await getPlatformSettings()
   const now = new Date()
