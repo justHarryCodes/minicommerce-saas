@@ -1,6 +1,6 @@
 // The admin's one map: sidebar groups, top bar titles and the ⌘K palette.
 import {
-  ArrowLeftRight, BadgeCheck, CreditCard, GalleryHorizontal, Palette, HandCoins, LayoutDashboard, Megaphone, Newspaper, Settings, ShieldCheck, Target, UserCheck, Users, Wallet, type LucideIcon,
+  ArrowLeftRight, BadgeCheck, CreditCard, GalleryHorizontal, Palette, HandCoins, LayoutDashboard, Megaphone, MessageSquareText, Newspaper, Settings, ShieldCheck, Target, UserCheck, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 
 export interface AdminNavItem {
@@ -31,6 +31,7 @@ export const ADMIN_NAV: { label: string; items: AdminNavItem[] }[] = [
     label: "Manage",
     items: [
       { href: "/admin/vendors", label: "Vendors", icon: Users, keywords: "stores sellers suspend approve" },
+      { href: "/admin/feedback", label: "Feedback", icon: MessageSquareText, keywords: "survey vendor feedback rating nps satisfaction signup interface improve" },
       { href: "/admin/verifications", label: "Verifications", icon: BadgeCheck, keywords: "verify verified badge cac id kyc trust documents" },
       { href: "/admin/promotions", label: "Promotions", icon: Megaphone, keywords: "ads sponsored featured banner boost duka app review refund" },
       { href: "/admin/plans", label: "Plans", icon: CreditCard, keywords: "pricing subscription features" },

@@ -12,6 +12,7 @@ import TutorialBanner from "@/components/dashboard/TutorialBanner";
 import AppBanner from "@/components/dashboard/AppBanner";
 import DukaAssistant from "@/components/dashboard/assistant/DukaAssistant";
 import DashboardFrame from "@/components/dashboard/DashboardFrame";
+import FeedbackSurvey from "@/components/dashboard/FeedbackSurvey";
 import { queryOne } from "@/lib/db";
 import { getStoreUrl } from "@/lib/utils";
 
@@ -71,6 +72,8 @@ export default async function DashboardLayout({
           {role === "owner" ? (
             <>
               <TutorialBanner />
+              {/* Post-signup feedback survey (asks the server whether it's due) */}
+              <FeedbackSurvey />
             </>
           ) : (
             <p className="mb-4 mt-4 lg:mt-0 text-xs text-zinc-500 dark:text-zinc-400">

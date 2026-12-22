@@ -68,6 +68,7 @@ const MIGRATIONS = [
   { name: "vendor_grants.sql",                  path: join(__dirname, "../migrations/vendor_grants.sql") },
   { name: "broadcast_theme.sql",                path: join(__dirname, "../migrations/broadcast_theme.sql") },
   { name: "site_leads.sql",                     path: join(__dirname, "../migrations/site_leads.sql") },
+  { name: "vendor_feedback.sql",                path: join(__dirname, "../migrations/vendor_feedback.sql") },
 ];
 
 async function run() {
